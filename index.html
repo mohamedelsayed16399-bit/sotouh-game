@@ -1717,6 +1717,28 @@ function drawCity(th){
           var q2=[[fx,wyC+1.1,wzC-0.46],[fx,wyC+1.1,wzC+0.46],[fx,wyC+1.2,wzC+0.46],[fx,wyC+1.2,wzC-0.46]];
           quadS(q2,shade(col,0.78),1.0,false);
         }
+      }
+      // ---- the face the chase camera actually looks at: the block's own front ----
+      // The side facades above face the track, so down a corridor you see them at a grazing angle and
+      // the blocks still read as flat slabs. These are on the +z face, the one square-on to the camera,
+      // drawn double-sided so no winding mistake can make a window vanish.
+      var fz2=zc+d/2+0.03;
+      var rowsF=Math.min(9,Math.floor((top-base)/2.9));
+      var colsF=Math.max(3,Math.min(6,Math.floor(w/1.55)));
+      for(var fr=0;fr<rowsF;fr++){
+        var wyF=top-2.0-fr*2.9;
+        if(wyF<base+3)break;
+        for(var fc=0;fc<colsF;fc++){
+          var wxF=x-w/2+0.9+fc*((w-1.8)/Math.max(1,colsF-1));
+          var litF=th.stars?((h32(ci*211+fr*13+fc*5+side*7)%10)<4):false;
+          var wcolF=litF?[255,206,120]:shade(col,0.56);
+          var fq=[[wxF-0.34,wyF,fz2],[wxF+0.34,wyF,fz2],[wxF+0.34,wyF+1.15,fz2],[wxF-0.34,wyF+1.15,fz2]];
+          quadS(fq,wcolF,1.0,false);
+          quadS(fq,wcolF,1.0,true);
+          var fq2=[[wxF-0.38,wyF+1.15,fz2],[wxF+0.38,wyF+1.15,fz2],[wxF+0.38,wyF+1.24,fz2],[wxF-0.38,wyF+1.24,fz2]];
+          quadS(fq2,shade(col,0.74),1.0,false);
+          quadS(fq2,shade(col,0.74),1.0,true);
+        }
         if((h32(ci*17+wr*5+side)%4)===0){                             // balcony band on some floors
           var qb=[[fx,wyC-0.16,wzC-0.9],[fx,wyC-0.16,wzC+0.9],[fx-side*0.5,wyC-0.16,wzC+0.9],[fx-side*0.5,wyC-0.16,wzC-0.9]];
           quadS(qb,shade(col,1.14),1.0,false);quadS(qb,shade(col,1.14),1.0,true);
@@ -2358,7 +2380,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0,LASTFRAME_T=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r277 · 23:25';
+var BUILD='r279 · 23:28';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -3848,6 +3870,6 @@ function propTick(){
 }
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="5442f324 193231">r277 · 23:25 · 5442f324</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="042b92b0 194478">r279 · 23:28 · 042b92b0</div>
 </body>
 </html>
