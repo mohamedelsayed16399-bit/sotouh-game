@@ -1079,6 +1079,12 @@ function ensureWorld(dist){
 }
 
 /* ---------- static geometry ---------- */
+// A census of what the world builder actually emits. A fold of the surface layers once deleted the
+// light-well and the kerb strip silently and it took two rounds to notice; this makes that a test
+// failure instead of a visual surprise. Counters, not geometry: they cost nothing at runtime.
+var CENSUS={well:0,kerb:0,drain:0,coping:0,block:0,win:0,stair:0,prop:0,roof:0};
+window.__CENSUS=CENSUS;
+function censusReset(){CENSUS.well=0;CENSUS.kerb=0;CENSUS.drain=0;CENSUS.coping=0;CENSUS.block=0;CENSUS.win=0;CENSUS.stair=0;CENSUS.prop=0;CENSUS.roof=0;}
 function buildStatic(){
   resetStatic();
   var th=THEMES[W.themeIdx];
@@ -1096,6 +1102,7 @@ function buildStatic(){
 function clampC(v){return v<0?0:(v>255?255:Math.round(v));}
 function quadS(pts,col,l,flip){ if(flip)pts.reverse(); quad(pts[0],pts[1],pts[2],pts[3],col,l); }
 function drawPlatform(p,th){
+  CENSUS.roof++;
   var x0=-p.halfW,x1=p.halfW;
   // floor: poured concrete slab (no tiles) - grey base + joints + patch repairs
   var bc0=th.floor[0];
@@ -1150,16 +1157,28 @@ function drawPlatform(p,th){
     var kside=(h32(p.bi*211)%2)?1:-1;
     var kxp=kside*(p.halfW-1.2);
     var klen=Math.max(2.4,p.len-2.6);
+    CENSUS.kerb++;
     box(kxp,p.y+0.075,(p.z0+p.z1)/2,0.26,0.15,klen,shade(conc,1.06),1.0);
     box(kxp,p.y+0.15,(p.z0+p.z1)/2,0.30,0.04,klen,shade(conc,1.14),1.0);      // lit top edge
     sunShadow(kxp-0.2,kxp+0.2,(p.z0+p.z1)/2-klen/2,(p.z0+p.z1)/2+klen/2,p.y,0.15,0.18);
     if((h32(p.bi*307)%3)===0){
       var lwx=kside*(p.halfW-1.15), lwz=p.z1+1.4+((h32(p.bi*419)%1000)/1000)*Math.max(0.4,p.len-4.2);
       var lww=1.1, lwd=1.5;
+      CENSUS.well++;
       box(lwx,p.y+0.06,lwz,lww+0.24,0.12,lwd+0.24,shade(conc,0.72),1.0);          // cast rim, darker than the slab
       plate(lwx-lww/2,lwx+lww/2,lwz-lwd/2,lwz+lwd/2,p.y+0.015,shade(conc,0.34),1.0);   // the well
       plate(lwx-lww/2+0.06,lwx+lww/2-0.06,lwz-lwd/2+0.06,lwz+lwd/2-0.06,p.y+0.02,shade(conc,0.20),1.0);
     }
+  }
+  // the drain: a cast ring with an iron grating, always in a low corner. It went missing once when the
+  // surface layers were folded into the slab — the census below is what caught it.
+  CENSUS.drain++;
+  var drx=x0+0.95, drz=p.z1+0.95;
+  plate(drx-0.34,drx+0.34,drz-0.34,drz+0.34,p.y+0.012,shade(bc,0.44),1.0);           // cast ring
+  plate(drx-0.22,drx+0.22,drz-0.22,drz+0.22,p.y+0.016,[44,44,46],1.0);               // iron plate
+  for(var dg=0;dg<3;dg++){
+    var dz2=drz-0.13+dg*0.13;
+    plate(drx-0.19,drx+0.19,dz2-0.025,dz2+0.025,p.y+0.019,[20,20,22],1.0);           // grating slots
   }
   var JZ=p.z0-5.2;
   while(JZ>p.z1+1.2){
@@ -1309,7 +1328,9 @@ function drawPlatform(p,th){
         var off=(cy2%2)?0.06:-0.06;
         box(pr.x+off,p.y+0.075+cy2*0.13,pr.z,0.9*bs,0.13,0.62*bs,(cy2%3)?[172,96,72]:[158,86,64],1.0);
       }
-    }else if(pr.k===6){ // stair head: the box over the stairwell, capped, with a door facing the run
+    }else if(pr.k===6){ // stair head
+      // the box over the stairwell, capped, with a door facing the run
+      CENSUS.stair++;
       var sh=2.15*pr.s, sw=1.45*pr.s, sd2=1.9*pr.s;
       var sg=pr.x<0?1:-1;
       sunShadow(pr.x-sw*0.6,pr.x+sw*0.6,pr.z-sd2*0.6,pr.z+sd2*0.6,p.y,sh,0.34);
@@ -1654,12 +1675,14 @@ function drawCity(th){
       var c=th.wall[(h>>>21)%th.wall.length];
       var tone=0.72+((h>>>25)%20)*0.012;
       var col=mix3(shade(c,tone*0.84),th.fogCol,0.20);   // darker and less hazed: the skyline must silhouette against the sky
+      CENSUS.block++;
       box(x,base+(top-base)/2,zc,w,top-base,d,col,1.0);
       box(x,top-0.5,zc,w*0.94,0.9,d*0.94,shade(col,0.86),1.0);   // parapet band on the roof
       // ---- the silhouette where the block meets the sky ----
       // A flat top edge reads as a cardboard box however many windows it carries. A coping that
       // overhangs by a few centimetres and catches the light, plus one object breaking the skyline,
       // is what makes it read as a building, and it costs 6 vertices plus one small box.
+      CENSUS.coping++;
       plate(x-w*0.5,x+w*0.5,zc-d*0.5,zc+d*0.5,top+0.06,shade(col,1.12),1.0);
       plate(x-w*0.5,x+w*0.5,zc+d*0.5-0.10,zc+d*0.5+0.02,top-0.02,shade(col,0.66),1.0);
       if((h>>>7)%3!==0){
@@ -1700,6 +1723,7 @@ function drawCity(th){
           var litF=th.stars?((h32(ci*211+fr*13+fc*5+side*7)%10)<4):false;
           var wcolF=litF?[255,206,120]:shade(col,0.56);
           var fq=[[wxF-0.34,wyF,fz2],[wxF+0.34,wyF,fz2],[wxF+0.34,wyF+1.15,fz2],[wxF-0.34,wyF+1.15,fz2]];
+          CENSUS.win++;
           quadS(fq,wcolF,1.0,false);
           quadS(fq,wcolF,1.0,true);
           var fq2=[[wxF-0.38,wyF+1.15,fz2],[wxF+0.38,wyF+1.15,fz2],[wxF+0.38,wyF+1.24,fz2],[wxF-0.38,wyF+1.24,fz2]];
@@ -2347,7 +2371,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0,LASTFRAME_T=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r286 · 23:54';
+var BUILD='r290 · 00:00';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -3807,6 +3831,7 @@ function propTick(){
   if(!PROP.ready&&!PROP.tried)propLoad();
   if(!PROP.ready||!T3||!T3.ready)return;
   for(var i=0;i<PROP.mesh.length;i++)PROP.mesh[i].im.count=0;
+  if(window.__CENSUS)window.__CENSUS.prop=0;
   var n=PROP.mesh.length;if(!n)return;
   var slots=new Array(n);for(var q=0;q<n;q++)slots[q]=0;
   for(var pi=0;pi<W.plats.length;pi++){
@@ -3833,10 +3858,11 @@ function propTick(){
       }
     }
   }
+  if(window.__CENSUS){var _pc=0;for(var ci2=0;ci2<PROP.mesh.length;ci2++)_pc+=PROP.mesh[ci2].im.count;window.__CENSUS.prop=_pc;}
   for(var mi=0;mi<PROP.mesh.length;mi++)PROP.mesh[mi].im.instanceMatrix.needsUpdate=true;
 }
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="db96f9c7 193029">r286 · 23:54 · db96f9c7</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="d858b94f 194513">r290 · 00:00 · d858b94f</div>
 </body>
 </html>
