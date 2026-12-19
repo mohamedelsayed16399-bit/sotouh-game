@@ -1354,7 +1354,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r19 · 04:59';
+var BUILD='r20 · 05:01';
 
 function loadGame(){
   try{
@@ -1803,6 +1803,10 @@ function decideAI(v){
   return {t:'none'};
 }
 var AIDEC={act:null,f:0,log:[],cool:0};
+var HUMAN_HAND=/[?&]hand=1/.test(location.search);
+/* human-hand power model: centred high, real tail downward. Same distribution on every build.
+   p = 0.35 + 0.65*(1-u^2.2), u~U(0,1) -> mean 0.80, ~20% of swipes below 0.60, floor 0.35 (the game's own minimum). */
+function handPower(){var u=rnd();return Math.max(0.35,Math.min(1,0.35+0.65*(1-Math.pow(u,2.2))));}
 function aiStep(dt){
   if(!P.alive)return;
   var v=speedAt(P.dist)*speedMul();
@@ -1828,7 +1832,7 @@ function aiStep(dt){
     }
   }
   var a=AIDEC.act;
-  if(a.t==='jump'&&AIDEC.cool<=0){doJump(a.p);AIDEC.cool=0.12;AIDEC.act={t:'none'};}
+  if(a.t==='jump'&&AIDEC.cool<=0){doJump((HUMAN_HAND||window.__HAND)?handPower():a.p);AIDEC.cool=0.12;AIDEC.act={t:'none'};}
   else if(a.t==='slide'){doSlide();AIDEC.act={t:'none'};}
   else if(a.t==='lane'){moveLane(a.d);AIDEC.act={t:'none'};}
 }
@@ -1905,6 +1909,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else boot();
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r19 · 04:59</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r20 · 05:01</div>
 </body>
 </html>
