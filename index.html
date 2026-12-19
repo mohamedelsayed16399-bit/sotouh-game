@@ -190,6 +190,10 @@ function rr(a,b){return a+(b-a)*RNG();}
 // worlds in a browser and one world in a headless harness that never renders.
 var VRNG=mulberry32(0x51ed270b);
 function vrnd(){return VRNG();}
+// particles and effects must never draw from the world generator: every coin collected
+// would otherwise rewrite the rest of the level, so the track a player meets would depend
+// on how many coins they picked up
+function vrr(a,b){return a+(b-a)*VRNG();}
 // game clock: advanced by dt in the loop, so a frame depends on game state and not on wall time
 var GAME_T=0;
 function ri(a,b){return Math.floor(rr(a,b+1));}
@@ -1366,12 +1370,12 @@ function die(reason){
 
 /* ---------- fx ---------- */
 function spark(x,y,z,col,n){
-  for(var i=0;i<(n||10);i++)PARTS.push({x:x,y:y,z:z,vx:rr(-2.4,2.4),vy:rr(1,5),vz:rr(-2.4,2.4),
-    life:rr(0.3,0.7),col:col,s:rr(0.06,0.16)});
+  for(var i=0;i<(n||10);i++)PARTS.push({x:x,y:y,z:z,vx:vrr(-2.4,2.4),vy:vrr(1,5),vz:vrr(-2.4,2.4),
+    life:vrr(0.3,0.7),col:col,s:vrr(0.06,0.16)});
 }
 function dust(x,y,z,n){
-  for(var i=0;i<(n||6);i++)PARTS.push({x:x+rr(-0.4,0.4),y:y+0.05,z:z+rr(-0.4,0.4),vx:rr(-1.2,1.2),vy:rr(0.4,1.6),
-    vz:rr(-1.2,1.2),life:rr(0.25,0.5),col:[206,190,166],s:rr(0.08,0.18)});
+  for(var i=0;i<(n||6);i++)PARTS.push({x:x+vrr(-0.4,0.4),y:y+0.05,z:z+vrr(-0.4,0.4),vx:vrr(-1.2,1.2),vy:vrr(0.4,1.6),
+    vz:vrr(-1.2,1.2),life:vrr(0.25,0.5),col:[206,190,166],s:vrr(0.08,0.18)});
 }
 function updateParts(dt){
   for(var i=PARTS.length-1;i>=0;i--){
@@ -1671,7 +1675,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r133 · 14:19';
+var BUILD='r134 · 14:25';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -2527,6 +2531,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else boot();
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:12px/1.2 monospace;color:rgba(255,255,255,.62);pointer-events:none;z-index:50">r133 · 14:19</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:12px/1.2 monospace;color:rgba(255,255,255,.62);pointer-events:none;z-index:50">r134 · 14:25</div>
 </body>
 </html>
