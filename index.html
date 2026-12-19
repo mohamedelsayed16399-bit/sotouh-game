@@ -434,6 +434,7 @@ function airTimeMax(vy){return 2*vy/G;}
 function jumpRange(v,vy){return v*airTimeMax(vy);}
 
 /* ---------- one platform ---------- */
+var BI=0;                              // running building index: neighbours must alternate roof value
 function mkPlatform(zStart,y,dist,safeStart){
   var v=speedAt(dist);
   var th=THEMES[W.themeIdx];
@@ -494,6 +495,7 @@ function mkPlatform(zStart,y,dist,safeStart){
     p.bld.push({x:bx,y:top-bh/2,z:bz,w:bw,h:bh,d:bd,top:top,ci:ci,
       c:th.wall[ci],win:rnd()<0.85,tank:rnd()<0.55,mz:rnd()<0.1,mt:rnd()*0.3});
   }
+  p.bi=++BI;
   return p;
 }
 function mkObs(th,z,lane,dist){
@@ -539,19 +541,24 @@ function drawPlatform(p,th){
   var x0=-p.halfW,x1=p.halfW;
   // floor: poured concrete slab (no tiles) - grey base + joints + patch repairs
   var bc0=th.floor[0];
-  var sv=((p.seed>>>4)%9)-4, hu=((p.seed>>>8)%5)-2;      // stable per-building value + hue shift
-  var bc=[clampC(bc0[0]+sv*3.2+hu*2.2),clampC(bc0[1]+sv*3.0+hu*0.6),clampC(bc0[2]+sv*2.8-hu*2.0)];
+  // per-building roof value: legible step, alternating between neighbours so the course reads as different buildings
+  var bi=p.bi||0;
+  var sv=((bi%2)?1:-1)*(15+((bi*3)%3)*9);                // +-15 / +-24 / +-33 on 0-255
+  var hu=(((bi*5)%13)-6);                                // -6..+6 hue shift
+  var bc=[clampC(bc0[0]+sv*1.00+hu*1.5),clampC(bc0[1]+sv*0.92+hu*0.4),clampC(bc0[2]+sv*0.85-hu*1.3)];
+  p.bc=bc;
   plate(x0,x1,p.z1,p.z0,p.y,bc,1.0);
   var JZ=p.z0-5.2;
   while(JZ>p.z1+1.2){
     plate(x0,x1,JZ-0.055,JZ+0.055,p.y+0.008,shade(bc,0.84),1.0);
     JZ-=5.2;
   }
-  for(var pi=0;pi<7;pi++){
-    var pw=rr(1.1,2.9),pl=rr(1.3,3.6);
-    var px=rr(x0+0.7,Math.max(x0+0.8,x1-0.7-pw)),pz=rr(p.z1+0.7,Math.max(p.z1+0.8,p.z0-0.7-pl));
-    var tone=(rnd()<0.5)?shade(bc,rr(0.91,0.965)):shade(bc,rr(1.02,1.07));
-    plate(px,px+pw,pz,pz+pl,p.y+0.006,tone,1.0);
+  for(var pi=0;pi<4;pi++){
+    var pw=rr(1.0,2.2),pl=rr(1.2,2.6);
+    var px=rr(x0+0.9,Math.max(x0+1.0,x1-0.9-pw)),pz=rr(p.z1+0.9,Math.max(p.z1+1.0,p.z0-0.9-pl));
+    var tone=shade(bc,rr(1.03,1.08));
+    box(px+pw/2,p.y+0.035,pz+pl/2,pw,0.07,pl,tone,1.0);                        // raised concrete repair
+    plate(px+pw/2-0.06,px+pw/2+0.06,pz,pz+pl,p.y+0.075,shade(bc,0.85),1.0);    // its cast lip
   }
   // worn strips along the walking lines
   plate(-1.1,1.1,p.z1+0.3,p.z0-0.3,p.y+0.004,shade(bc,0.955),1.0);
@@ -564,18 +571,21 @@ function drawPlatform(p,th){
   box(0,p.y+0.2,p.z1+0.12,x1-x0,0.4,0.24,shade(th.floor[1],1.02),1.05);
   var edgeZ=p.z1+0.34;
   var ek=Math.floor(rnd()*4);
-  if(ek===0){ // iron railing
-    for(var rp=0;rp<5;rp++)box(x0+0.7+rp*((x1-x0-1.4)/4),p.y+0.62,edgeZ,0.07,0.85,0.07,[96,96,104],1.0);
-    box(0,p.y+1.02,edgeZ,x1-x0-0.7,0.07,0.07,[104,104,112],1.0);
-    box(0,p.y+0.62,edgeZ,x1-x0-0.7,0.06,0.06,[104,104,112],1.0);
+  if(ek===0){ // ruined parapet: broken stubs at the sides only, the jump line stays open
+    var stw=1.0;
+    box(x0+stw*0.55,p.y+0.42,edgeZ,stw,0.85,0.22,shade(th.floor[1],0.92),1.0);
+    box(x0+stw*0.55,p.y+0.90,edgeZ,stw*0.62,0.16,0.24,shade(th.floor[1],1.04),1.0);
+    box(x1-stw*0.55,p.y+0.30,edgeZ,stw,0.62,0.22,shade(th.floor[1],0.88),1.0);
   }else if(ek===1){ // stacked cartons
     var bx0=x0+1.2;
     box(bx0,p.y+0.28,edgeZ,1.1,0.55,0.8,[176,138,92],1.0);
     box(bx0+0.15,p.y+0.82,edgeZ+0.05,0.95,0.5,0.7,[160,124,82],1.0);
     box(bx0+1.3,p.y+0.24,edgeZ,0.9,0.48,0.7,[168,132,88],1.0);
   }else if(ek===2){ // barrels
-    cyl(x0+1.4,p.y,edgeZ,0.34,0.9,10,[96,118,146],1.0,[74,92,116]);
-    cyl(x0+2.3,p.y,edgeZ,0.34,0.9,10,[152,104,84],1.0,[124,84,66]);
+    cyl(x0+1.4,p.y,edgeZ,0.34,0.9,10,[96,118,146],1.0,shade([96,118,146],0.78));
+    box(x0+1.62,p.y+0.9,edgeZ,0.10,0.05,0.10,shade([96,118,146],0.60),1.0);
+    cyl(x0+2.3,p.y,edgeZ,0.34,0.9,10,[152,104,84],1.0,shade([152,104,84],0.78));
+    box(x0+2.52,p.y+0.9,edgeZ,0.10,0.05,0.10,shade([152,104,84],0.60),1.0);
   }else{ // plastic chairs + a small wall
     box(x0+1.5,p.y+0.24,edgeZ,0.55,0.48,0.5,[210,208,200],1.0);
     box(x0+2.3,p.y+0.24,edgeZ,0.55,0.48,0.5,[196,86,72],1.0);
@@ -591,9 +601,11 @@ function drawPlatform(p,th){
   for(var q=0;q<p.props.length;q++){
     var pr=p.props[q];
     if(pr.k===0){ // water tank
-      box(pr.x,p.y+0.18*pr.s,pr.z,1.0*pr.s,0.36*pr.s,1.0*pr.s,shade(th.prop[2],0.9),1.0);
-      cyl(pr.x,p.y+0.34*pr.s,pr.z,0.56*pr.s,1.25*pr.s,12,th.prop[0],1.0,shade(th.prop[2],1.05));
-      box(pr.x,p.y+1.6*pr.s,pr.z,0.16,0.22,0.16,th.prop[2],0.9);
+      var dc0=[[150,104,72],[138,96,66],[160,112,78]][Math.floor(pr.s*7)%3];
+      box(pr.x,p.y+0.18*pr.s,pr.z,1.0*pr.s,0.36*pr.s,1.0*pr.s,shade(dc0,0.70),1.0);
+      cyl(pr.x,p.y+0.34*pr.s,pr.z,0.56*pr.s,1.25*pr.s,12,dc0,1.0,shade(dc0,0.80));
+      cyl(pr.x,p.y+0.92*pr.s,pr.z,0.585*pr.s,0.07,12,shade(dc0,0.88),1.0,shade(dc0,0.88));
+      box(pr.x+0.26*pr.s,p.y+1.60*pr.s,pr.z,0.14,0.06,0.14,shade(dc0,0.60),1.0);
     }else if(pr.k===1){ // AC unit
       box(pr.x,p.y+0.42*pr.s,pr.z,1.05*pr.s,0.84*pr.s,0.95*pr.s,th.prop[0],1.0);
       box(pr.x,p.y+0.42*pr.s,pr.z+0.48*pr.s,0.8*pr.s,0.5*pr.s,0.06,[80,84,92],0.9);
@@ -650,15 +662,6 @@ function drawPlatform(p,th){
           if(wzN>B.z+B.d/2-0.6)continue;
           quad([fxx,wyN,wzN-0.45],[fxx,wyN,wzN+0.45],[fxx,wyN+1.2,wzN+0.45],[fxx,wyN+1.2,wzN-0.45],wc0,0.95);
         }
-      }
-      var wc=th.stars?[255,214,120]:[58,52,60];
-      var rows=Math.min(6,Math.floor(B.h/3.0));
-      for(var r2=0;r2<rows;r2++){
-        var wy=B.top-2.4-r2*3.0;
-        if(wy<B.top-B.h+0.6)break;
-        var side2=B.x>0?-1:1;
-        var wx=B.x+side2*(B.w/2+0.02);
-        quad([wx,wy,B.z-B.d/2+0.6],[wx,wy,B.z+B.d/2-0.6],[wx,wy+1.15,B.z+B.d/2-0.6],[wx,wy+1.15,B.z-B.d/2+0.6],wc,1.0);
       }
     }
     if(B.tank){
@@ -1022,7 +1025,7 @@ function rbox(px,py,pz,sx,sy,sz,ax,az,col,drop){
     quad(q[0],q[4],q[5],q[1],c,0.95,true);
   }
   var hx=sx/2,hz=sz/2,hy=sy;
-  if(!drop)draw(hx+0.035,hy+0.035,hz+0.035,[26,22,30]);   // dark outline so the silhouette reads on grey roofs
+  if(!drop)draw(hx+0.055,hy+0.055,hz+0.055,[24,20,26]);   // dark outline so the silhouette reads on grey roofs
   draw(hx,hy,hz,col);
 }
 
@@ -1364,10 +1367,14 @@ function onDeath(){
   setTimeout(function(){
     el('overTitle').textContent=P.deathReason==='سقطت'?'وقعت من السطح':'خبطت في حاجة';
     el('oDist').textContent=d;el('oMoney').textContent=SAVE.money;
-    if(isBest){
-      el('oBest').textContent=prevBest>0?prevBest:'—';
+    if(isBest&&prevBest===0){          // no previous best at all
+      el('oBest').textContent='—';
       el('oBestL').textContent='أحسنك القديم';
-      el('oMsg').textContent=prevBest>0?('رقم قياسي جديد! كسرت '+prevBest+' متر.'):'أول جولة ليك — رقم قياسي جديد!';
+      el('oMsg').textContent='أول جولة ليك — رقم قياسي جديد!';
+    }else if(isBest){                  // new record, and there was a previous best to beat
+      el('oBest').textContent=prevBest;
+      el('oBestL').textContent='أحسنك القديم';
+      el('oMsg').textContent='رقم قياسي جديد! كسرت '+prevBest+' متر.';
     }else{
       el('oBest').textContent=Math.floor(SAVE.best);
       el('oBestL').textContent='أحسن';
