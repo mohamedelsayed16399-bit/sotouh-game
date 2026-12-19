@@ -584,8 +584,13 @@ function ensureWorld(dist){
     if(y>last.y+0.5)y=last.y+0.5;
     var climb=Math.max(0,y-last.y);
     var range=jumpRange(v,JUMP_MAX);
-    var gapMax=Math.max(2.2,range*0.60*th.gapMul*(1-climb*0.34));
-    var gap=rr(Math.min(3.2,gapMax*0.72),gapMax);
+    // difficulty curve: ratio of gap to available jump range, by distance
+    var t=Math.max(0,Math.min(1,(dist-200)/600));      // 0 at 200m, 1 at 800m
+    var rHi=0.50+(0.78-0.50)*t;                        // top of the band
+    var rLo=0.40+(0.70-0.40)*t;                        // bottom of the band
+    var gapMax=Math.max(2.2,range*Math.min(rHi*th.gapMul,0.78)*(1-climb*0.34));
+    var gapMin=Math.min(gapMax,Math.max(2.0,range*rLo*(1-climb*0.34)));
+    var gap=rr(gapMin,gapMax);
     W.plats.push(mkPlatform(last.z1-gap,y,dist));
     W.statDirty=true;
   }
@@ -1349,7 +1354,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r17 · 04:56';
+var BUILD='r19 · 04:59';
 
 function loadGame(){
   try{
@@ -1900,6 +1905,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else boot();
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r17 · 04:56</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r19 · 04:59</div>
 </body>
 </html>
