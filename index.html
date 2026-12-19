@@ -1600,7 +1600,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r92 · 11:55';
+var BUILD='r94 · 12:00';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -1752,7 +1752,7 @@ function showRecord(){
   try{sRecord();}catch(e){}
 }
 function startGame(){
-  P.best0=SAVE.best;P.money0=SAVE.money;P.recHit=false;P.msIdx=0;recT=0;if(el('rec'))el('rec').classList.remove('on');
+  P.best0=SAVE.best;P.money0=SAVE.money;P.gems0=SAVE.gems;P.recHit=false;P.msIdx=0;recT=0;if(el('rec'))el('rec').classList.remove('on');
   lastAutoSave=0;
   startLoop();
   audioResume();
@@ -1820,8 +1820,16 @@ function onDeath(){
     el('overTitle').textContent=P.deathReason==='سقطت'?'وقعت من السطح':'خبطت في حاجة';
     el('oDist').textContent=d;el('oMoney').textContent=SAVE.money;
     // the total was already there, but nothing said what THIS run added to it
-    var earned=SAVE.money-(P.money0||0);
-    el('oMoneyL').textContent=earned>0?('فلوس (+'+earned+' في الجولة)'):'فلوس';
+    var earned=SAVE.money-(P.money0||0),gEarned=SAVE.gems-(P.gems0||0);
+    var lab='فلوس';
+    if(earned>0||gEarned>0){
+      lab+=' (+';
+      if(earned>0)lab+=earned;
+      if(earned>0&&gEarned>0)lab+=' · ';
+      if(gEarned>0)lab+=gEarned+'\uD83D\uDC8E';
+      lab+=' في الجولة)';
+    }
+    el('oMoneyL').textContent=lab;
     if(isBest&&prevBest===0){          // no previous best at all
       el('oBest').textContent='—';
       el('oBestL').textContent='أحسنك القديم';
@@ -2418,6 +2426,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else boot();
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r92 · 11:55</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r94 · 12:00</div>
 </body>
 </html>
