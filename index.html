@@ -221,7 +221,11 @@ var GL_LOST=false;
 function makeContext(){
   if(gl)return;
   try{
-    gl=cv.getContext('webgl',{antialias:true,alpha:false,powerPreference:'high-performance'})
+    // WebGL2 first: skinned meshes in the Three path need float bone textures, which
+    // WebGL1 only has behind extensions. GLSL 1.00 shaders still run on a WebGL2 context.
+    var attrs={antialias:true,alpha:false,powerPreference:'high-performance'};
+    gl=cv.getContext('webgl2',attrs)
+       ||cv.getContext('webgl',attrs)
        ||cv.getContext('experimental-webgl');
   }catch(e){gl=null;}
   GL_OK=!!gl;
@@ -1841,7 +1845,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r199 · 18:24';
+var BUILD='r200 · 18:58';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -2964,6 +2968,6 @@ function charTick(dt){
 }
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="06944b29 141360">r199 · 18:24 · 06944b29</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="e674554e 141597">r200 · 18:58 · e674554e</div>
 </body>
 </html>
