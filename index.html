@@ -890,7 +890,7 @@ function validateWorld(){
     if(lanesFree===0)bad.push({k:'allTanks',z:Math.round(p.z0)});
     for(var o2=0;o2<p.obs.length;o2++){
       var ob=p.obs[o2];
-      if(ob.t==='bar'&&(p.z1-ob.z)<10.0)bad.push({k:'barNearEdge',z:Math.round(ob.z)});
+      if(ob.t==='bar'&&(ob.z-p.z1)<10.0)bad.push({k:'barNearEdge',z:Math.round(ob.z)});
       if((p.z0-ob.z)<8.5)bad.push({k:'obsNearLanding',z:Math.round(ob.z)});
     }
   }
@@ -1358,7 +1358,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r27 · 05:36';
+var BUILD='r28 · 05:41';
 
 function loadGame(){
   try{
@@ -1398,10 +1398,10 @@ function syncHUD(){
 
 /* ---------- shop ---------- */
 var UPG=[
- {k:'spd',em:'ic-spd',n:'سرعة أكبر',d:'جريك يبقى أسرع (تعدي مسافة أكبر في نفس الوقت)',prices:[60,150,320]},
- {k:'dj',em:'ic-dj',n:'قفزة مزدوجة',d:'نطة تانية في الهوا',prices:[120]},
- {k:'mag',em:'ic-mag',n:'مغناطيس فلوس',d:'يلمّ الفلوس من بعيد',prices:[80,200,420]},
- {k:'sh',em:'ic-sh',n:'درع',d:'يحماك من خبطة واحدة كل جولة',prices:[150,380]}
+ {k:'spd',em:'ic-spd',n:'سرعة أكبر',d:'جريك يبقى أسرع (تعدي مسافة أكبر في نفس الوقت)',prices:[40,90,160]},
+ {k:'dj',em:'ic-dj',n:'قفزة مزدوجة',d:'نطة تانية في الهوا',prices:[70]},
+ {k:'mag',em:'ic-mag',n:'مغناطيس فلوس',d:'يلمّ الفلوس من بعيد',prices:[50,110,220]},
+ {k:'sh',em:'ic-sh',n:'درع',d:'يحماك من خبطة واحدة كل جولة',prices:[80,200]}
 ];
 function renderShop(){
   var box2=el('shopList');box2.innerHTML='';
@@ -1917,6 +1917,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else boot();
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r27 · 05:36</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r28 · 05:41</div>
 </body>
 </html>
