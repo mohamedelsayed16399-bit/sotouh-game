@@ -1349,7 +1349,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r15 · 04:47';
+var BUILD='r16 · 04:51';
 
 function loadGame(){
   try{
@@ -1606,6 +1606,32 @@ function render(){
   drawBatch(vbuf2,vn2,g2buf,mvp,camPos,th);
 }
 
+/* ---------- perf panel (?perf=1) ---------- */
+var PERF_ON=/[?&]perf=1/.test(location.search);
+var perfQ=[],perfTot=0,perfEl=null,perfLast=0,perfShow=null;
+function perfTick(raw){
+  if(!PERF_ON)return;
+  if(!(raw>0)||raw>2)return;
+  perfQ.push(raw);perfTot+=raw;
+  while(perfQ.length>4&&perfTot-perfQ[0]>5){perfTot-=perfQ.shift();}
+  var now=performance.now();
+  if(now-perfLast<500)return;
+  perfLast=now;
+  var n=perfQ.length;if(n<6)return;
+  var s=perfQ.slice().sort(function(a,b){return a-b;});
+  var med=s[Math.floor(n*0.5)];
+  var p95=s[Math.min(n-1,Math.floor(n*0.95))];   // worst 5% of frames
+  var tgt={fps:1/med,p5:1/p95,ms:perfTot/n*1000};
+  if(!perfShow)perfShow={fps:tgt.fps,p5:tgt.p5,ms:tgt.ms};
+  else{perfShow.fps+=(tgt.fps-perfShow.fps)*0.35;perfShow.p5+=(tgt.p5-perfShow.p5)*0.35;perfShow.ms+=(tgt.ms-perfShow.ms)*0.35;}
+  if(!perfEl){
+    perfEl=document.createElement('div');
+    perfEl.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:6px;z-index:70;background:rgba(8,10,16,.82);color:#fff;font:700 15px/1.4 monospace;padding:6px 12px;border-radius:10px;text-align:center;pointer-events:none;letter-spacing:.3px;direction:ltr';
+    document.body.appendChild(perfEl);
+  }
+  perfEl.textContent='fps '+Math.round(perfShow.fps)+'  p5 '+Math.round(perfShow.p5)+'  '+Math.round(perfShow.ms)+'ms  '+cv.width+'\u00d7'+cv.height+' @'+(window.devicePixelRatio||1).toFixed(2)+'x';
+}
+
 /* ---------- loop ---------- */
 var lastT=0,loopRunning=false;
 function startLoop(){if(loopRunning)return;loopRunning=true;lastT=0;requestAnimationFrame(loop);}
@@ -1617,6 +1643,7 @@ function loop(ts){
   if(dt<=0)dt=0.016;
   // fps counts REAL frame time: a clamped dt can never report slower than 20fps
   FPS.n++;FPS.t+=raw;FPS.sum+=raw;if(raw<FPS.min&&FPS.n>10)FPS.min=raw;
+  perfTick(raw);
   if(STATE==='menu'){                        // the menu is static: one frame, then park
     render();loopRunning=false;return;
   }
@@ -1873,6 +1900,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else boot();
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r15 · 04:47</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r16 · 04:51</div>
 </body>
 </html>
