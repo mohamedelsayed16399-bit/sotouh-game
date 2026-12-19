@@ -694,11 +694,24 @@ function mkPlatform(zStart,y,dist,safeStart){
     }
   }
   // ---- coins ----
+  // a coin sitting in the same lane and depth as a low obstacle is bait: taking it means a hit
+  function laneBlocked(lane,z){
+    for(var i=0;i<p.obs.length;i++){
+      var ob=p.obs[i];
+      if(ob.lane!==lane)continue;
+      if(Math.abs(z-ob.z)<1.7)return true;
+    }
+    return false;
+  }
   var nc=Math.floor(rr(1,3));
   for(var c=0;c<nc;c++){
     var lz=p.z0-rr(4,len-4),lane=Math.floor(rnd()*3);
     var cnt=Math.floor(rr(3,6));
-    for(var k=0;k<cnt;k++)W.coins.push({x:LANES[lane],y:p.y+0.95,z:lz-k*2.6,got:false,ph:rnd()*6.28});
+    for(var k=0;k<cnt;k++){
+      var cz=lz-k*2.6;
+      if(laneBlocked(lane,cz))continue;
+      W.coins.push({x:LANES[lane],y:p.y+0.95,z:cz,got:false,ph:rnd()*6.28});
+    }
   }
   if(rnd()<0.22)W.gems.push({x:LANES[Math.floor(rnd()*3)],y:p.y+1.5,z:p.z0-rr(5,len-5),got:false,ph:rnd()*6.28});
   // ---- decorative props ----
@@ -1626,7 +1639,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r104 · 12:34';
+var BUILD='r106 · 12:40';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -2454,6 +2467,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else boot();
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r104 · 12:34</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r106 · 12:40</div>
 </body>
 </html>
