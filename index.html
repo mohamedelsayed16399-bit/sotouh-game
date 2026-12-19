@@ -374,7 +374,9 @@ function initGL(){
 function resetStatic(){vn=0;}
 function resetDyn(){vn2=0;}
 
-var LIGHT=[0.42,0.78,-0.46]; // normalized-ish light dir
+// one low warm sun: ~33 degrees elevation, off to the left and slightly in front, so every
+// building gets a lit face and a shaded face and the parapets throw a band across their own roof
+var LIGHT=[-0.71,0.55,0.44];
 var FLAT=0;
 function addTri(arr,n,p0,p1,p2,col,l,alpha){
   var ax=p1[0]-p0[0],ay=p1[1]-p0[1],az=p1[2]-p0[2];
@@ -382,9 +384,12 @@ function addTri(arr,n,p0,p1,p2,col,l,alpha){
   var nx=ay*bz-az*by,ny=az*bx-ax*bz,nz=ax*by-ay*bx;
   var nl=Math.sqrt(nx*nx+ny*ny+nz*nz)||1;nx/=nl;ny/=nl;nz/=nl;
   var d=nx*LIGHT[0]+ny*LIGHT[1]+nz*LIGHT[2];
-  var f=FLAT?1:(0.62+0.42*Math.max(d,0)+0.12*Math.max(-d,0));
+  var lit=d>0?d:0;
+  // lit faces are warm, unlit faces take the cool sky fill: that split is what makes an
+  // afternoon read as afternoon instead of as flat overcast
+  var f=FLAT?1:(0.44+0.66*lit+0.10*Math.max(-d,0));
   f*=l||1;
-  var r=col[0]*f,g=col[1]*f,b=col[2]*f;
+  var r=col[0]*f*(0.90+0.24*lit),g=col[1]*f*(0.94+0.13*lit),b=col[2]*f*(1.05-0.17*lit);
   var a=(alpha===undefined?1:alpha),o=n*VSTRIDE;
   arr[o]=p0[0];arr[o+1]=p0[1];arr[o+2]=p0[2];arr[o+3]=r;arr[o+4]=g;arr[o+5]=b;arr[o+6]=a;
   arr[o+7]=p1[0];arr[o+8]=p1[1];arr[o+9]=p1[2];arr[o+10]=r;arr[o+11]=g;arr[o+12]=b;arr[o+13]=a;
@@ -401,11 +406,11 @@ function quad(p0,p1,p2,p3,col,l,dyn,alpha){
 /* axis-aligned box; skipBottom default true */
 function box(cx,cy,cz,sx,sy,sz,col,l,skipBottom){
   var x0=cx-sx/2,x1=cx+sx/2,y0=cy-sy/2,y1=cy+sy/2,z0=cz-sz/2,z1=cz+sz/2;
-  quad([x0,y1,z0],[x1,y1,z0],[x1,y1,z1],[x0,y1,z1],col,(l||1)*1.06);        // top
-  quad([x0,y0,z0],[x0,y1,z0],[x0,y1,z1],[x0,y0,z1],col,(l||1)*0.78);        // -x
-  quad([x1,y0,z1],[x1,y1,z1],[x1,y1,z0],[x1,y0,z0],col,(l||1)*0.92);        // +x
-  quad([x0,y0,z1],[x0,y1,z1],[x1,y1,z1],[x1,y0,z1],col,(l||1)*0.86);        // +z
-  quad([x1,y0,z0],[x1,y1,z0],[x0,y1,z0],[x0,y0,z0],col,(l||1)*0.95);        // -z
+  quad([x0,y1,z0],[x1,y1,z0],[x1,y1,z1],[x0,y1,z1],col,(l||1)*1.00);        // top
+  quad([x0,y0,z0],[x0,y1,z0],[x0,y1,z1],[x0,y0,z1],col,(l||1)*1.00);        // -x
+  quad([x1,y0,z1],[x1,y1,z1],[x1,y1,z0],[x1,y0,z0],col,(l||1)*1.00);        // +x
+  quad([x0,y0,z1],[x0,y1,z1],[x1,y1,z1],[x1,y0,z1],col,(l||1)*1.00);        // +z
+  quad([x1,y0,z0],[x1,y1,z0],[x0,y1,z0],[x0,y0,z0],col,(l||1)*1.00);        // -z
   if(!skipBottom)quad([x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1],col,(l||1)*0.5);
 }
 /* horizontal plate (floor) */
@@ -663,7 +668,7 @@ var THEMES=[ {name:'مغرب',
   prop:[[212,80,64],[52,118,196],[62,164,96]],
   propW:[0.3,0.3,0.2,0.2],gapMul:1.1,dens:1.25,accent:[[212,80,64],[52,118,196],[62,164,96],[234,190,56]]},
  {name:'ضهر',
-  skyTop:[86,132,196],skyHor:[188,214,236],sunCol:[255,250,232],sunX:0.52,sunY:0.93,sunSize:0.030,stars:0,
+  skyTop:[92,138,198],skyHor:[196,216,232],sunCol:[255,217,160],sunX:0.30,sunY:0.66,sunSize:0.034,stars:0,
   fogCol:[196,212,228],fogS:150,fogE:340,
   floor:[[176,172,166],[190,186,180],[158,154,148]],
   wall:[[236,232,220],[204,158,74],[152,68,54],[70,124,118],[238,236,230],[140,88,66],[176,180,178],[196,120,92]],
@@ -770,8 +775,9 @@ function mkPlatform(zStart,y,dist,safeStart){
     var pz=p.z0-rr(2,len-2),side=rnd()<0.5?-1:1;
     var px=side*rr(2.7,Math.max(2.9,p.halfW-0.6));
     // every scene has its own rooftop furniture: weighted, not the same four objects recoloured
-    var pw=th.propW||[0.25,0.25,0.25,0.25],pick=rnd(),acc=0,pk=3;
+    var pw=th.propW||[0.25,0.25,0.25,0.25],pick=rnd()*1.42,acc=0,pk=3;   // 1.42: the two new kinds take the extra share
     for(var wi=0;wi<4;wi++){acc+=pw[wi];if(pick<acc){pk=wi;break;}}
+    if(pick>=acc){pk=(rnd()<0.5)?4:5;}
     p.props.push({x:px,z:pz,k:pk,s:rr(0.7,1.25),ph:rnd()*6.28});
   }
   // ---- neighbouring buildings (their roofs sit BELOW ours, like a Cairo roofscape) ----
@@ -999,7 +1005,10 @@ function drawPlatform(p,th){
         box(lx2,p.y+0.17*pr.s,lz2,0.11,0.34*pr.s,0.11,shade(dc0,0.52),1.0);
       }
       sunShadow(pr.x-0.6*pr.s,pr.x+0.6*pr.s,pr.z-0.6*pr.s,pr.z+0.6*pr.s,p.y,1.9*pr.s,0.30);
-      cyl(pr.x,p.y+0.34*pr.s,pr.z,0.56*pr.s,1.25*pr.s,12,dc0,1.0,shade(dc0,0.80));
+      cyl(pr.x,p.y+0.30*pr.s,pr.z,0.48*pr.s,1.05*pr.s,12,dc0,1.0,shade(dc0,0.80));
+      cyl(pr.x,p.y+0.30*pr.s+0.30*pr.s,pr.z,0.495*pr.s,0.10*pr.s,12,shade(dc0,0.88),1.0);  // seam band
+      cyl(pr.x,p.y+0.30*pr.s+0.72*pr.s,pr.z,0.495*pr.s,0.09*pr.s,12,shade(dc0,0.84),1.0);  // second seam
+      box(pr.x+0.30*pr.s,p.y+0.55*pr.s,pr.z+0.28*pr.s,0.10,0.26,0.10,shade(dc0,0.58),1.0); // rusted patch/bracket
       cyl(pr.x,p.y+0.92*pr.s,pr.z,0.585*pr.s,0.07,12,shade(dc0,0.88),1.0,shade(dc0,0.88));
       cyl(pr.x,p.y+1.59*pr.s,pr.z,0.34*pr.s,0.16*pr.s,12,shade(dc0,0.90),1.0,shade(dc0,1.02));  // lid, not a flat drum top
       box(pr.x,p.y+1.75*pr.s,pr.z,0.10,0.10,0.10,shade(dc0,0.62),1.0);
@@ -1012,6 +1021,23 @@ function drawPlatform(p,th){
       sunShadow(pr.x-0.68*pr.s,pr.x+0.68*pr.s,pr.z-0.6*pr.s,pr.z+0.6*pr.s,p.y,1.3*pr.s,0.28);
       box(pr.x,p.y+0.55*pr.s,pr.z,1.3*pr.s,1.1*pr.s,1.1*pr.s,[150,116,74],1.0);
       box(pr.x,p.y+1.16*pr.s,pr.z,1.5*pr.s,0.12,1.3*pr.s,[112,86,56],1.0);
+    }else if(pr.k===4){ // half-built column: bare concrete stub with rebar sticking out of the top
+      var chh=0.55+pr.s*0.55;
+      sunShadow(pr.x-0.22,pr.x+0.22,pr.z-0.22,pr.z+0.22,p.y,chh+0.7,0.26);
+      box(pr.x,p.y+chh/2,pr.z,0.34,chh,0.34,[176,170,158],1.0);
+      box(pr.x,p.y+chh+0.02,pr.z,0.38,0.05,0.38,shade([176,170,158],0.86),1.0);
+      for(var rb=0;rb<5;rb++){                                   // rebar: thin, rusty, uneven heights
+        var rx=pr.x+((rb%2)?0.09:-0.09), rz=pr.z+((rb<2)?0.09:((rb<4)?-0.09:0));
+        var rh=0.45+((h32(Math.round(rx*97)+rb*13)%100)/100)*0.45;
+        box(rx,p.y+chh+rh/2,rz,0.035,rh,0.035,[146,96,68],1.0);
+      }
+    }else if(pr.k===5){ // brick stack: a pallet of baladi brick, coursed, slightly out of line
+      var bs=pr.s;
+      sunShadow(pr.x-0.5*bs,pr.x+0.5*bs,pr.z-0.35*bs,pr.z+0.35*bs,p.y,0.75*bs,0.28);
+      for(var cy2=0;cy2<5;cy2++){
+        var off=(cy2%2)?0.06:-0.06;
+        box(pr.x+off,p.y+0.075+cy2*0.13,pr.z,0.9*bs,0.13,0.62*bs,(cy2%3)?[172,96,72]:[158,86,64],1.0);
+      }
     }else{ // laundry line
       var lx=pr.x*0.9;
       box(lx,p.y+1.55,pr.z,0.07,1.1,0.07,[150,150,158],1.0);
@@ -1918,7 +1944,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r207 · 19:29';
+var BUILD='r209 · 19:34';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -3042,6 +3068,6 @@ function charTick(dt){
 }
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="84aab364 146563">r207 · 19:29 · 84aab364</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="f4c30c5d 148404">r209 · 19:34 · f4c30c5d</div>
 </body>
 </html>
