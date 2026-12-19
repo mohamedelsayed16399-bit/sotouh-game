@@ -136,7 +136,7 @@ h1{font-size:44px;font-weight:900;color:#ffe9a8;letter-spacing:2px;
       <div class="stats">
         <div><b id="oDist">0</b><span>مسافة (م)</span></div>
         <div><b id="oMoney">0</b><span>فلوس</span></div>
-        <div><b id="oBest">0</b><span>أحسن</span></div>
+        <div><b id="oBest">0</b><span id="oBestL">أحسن</span></div>
       </div>
       <div class="sub" id="oMsg"></div>
       <button class="btn" id="btnAgain">تاني</button>
@@ -534,10 +534,13 @@ function buildStatic(){
   drawStreet(th);
   drawSkyline(th);
 }
+function clampC(v){return v<0?0:(v>255?255:Math.round(v));}
 function drawPlatform(p,th){
   var x0=-p.halfW,x1=p.halfW;
   // floor: poured concrete slab (no tiles) - grey base + joints + patch repairs
-  var bc=th.floor[0];
+  var bc0=th.floor[0];
+  var sv=((p.seed>>>4)%9)-4, hu=((p.seed>>>8)%5)-2;      // stable per-building value + hue shift
+  var bc=[clampC(bc0[0]+sv*3.2+hu*2.2),clampC(bc0[1]+sv*3.0+hu*0.6),clampC(bc0[2]+sv*2.8-hu*2.0)];
   plate(x0,x1,p.z1,p.z0,p.y,bc,1.0);
   var JZ=p.z0-5.2;
   while(JZ>p.z1+1.2){
@@ -681,6 +684,14 @@ function drawUnderBuilding(p,th){
   var zf=p.z1+inset,zb=p.z0-inset;
   wallZ(x0,x1,bot,top,zf,shade(fc,0.42),1.0);
   wallZ(x0,x1,bot,top,zb,fc2,0.9);
+  // depth cue: the face drops away from the lit roof edge into darkness
+  var zs=zb+0.012;
+  for(var sb=0;sb<4;sb++){
+    var sy1=top-0.05-sb*1.15, sy0=sy1-1.15;
+    if(sy0<bot)break;
+    var dc=shade(fc,0.20+0.19*sb);
+    quad([x0,sy0,zs],[x1,sy0,zs],[x1,sy1,zs],[x0,sy1,zs],dc,1.0);
+  }
   // near face (what the player's camera sees under the roof): windows, balcony slabs, AC boxes
   var wc2=th.stars?[255,214,120]:[54,48,58];
   var ncols=Math.max(3,Math.min(5,Math.floor((x1-x0)/1.7)));
@@ -1015,7 +1026,7 @@ function rbox(px,py,pz,sx,sy,sz,ax,az,col,drop){
   draw(hx,hy,hz,col);
 }
 
-var CAP=[222,218,210],SKIN=[232,186,148],SKIN2=[206,158,120],HOOD=[236,122,38],HOOD2=[198,92,24],JEANS=[48,80,146],SHOE=[64,60,72],HAIR=[36,28,30];
+var CAP=[222,218,210],SKIN=[232,186,148],SKIN2=[206,158,120],HOOD=[236,122,38],HOOD2=[198,92,24],JEANS=[48,80,146],SHOE=[64,60,72],HAIR=[54,44,46];
 function drawPlayer(){
   var sliding=P.slide>0;
   var ph=P.phase;
@@ -1065,10 +1076,8 @@ function drawPlayer(){
   // ---- neck + head + cap + hair + ears ----
   rbox(x,baseY+1.52,z,0.20,0.16,0.20,0,0,SKIN2,1);
   rbox(x,baseY+1.94,z,0.44,0.44,0.42,0,0,SKIN);
-  rbox(x,baseY+2.07,z+0.01,0.44,0.15,0.46,0,0,CAP);
-  rbox(x,baseY+2.00,z-0.25,0.46,0.07,0.12,0,0,CAP);
-  rbox(x,baseY+1.94,z+0.21,0.42,0.20,0.07,0,0,CAP);
-  rbox(x,baseY+1.80,z+0.225,0.38,0.07,0.05,0,0,[52,44,44],1);
+  rbox(x,baseY+2.07,z+0.035,0.47,0.30,0.47,0,0,HAIR);
+  rbox(x,baseY+1.83,z+0.225,0.40,0.10,0.06,0,0,HAIR,1);
   rbox(x-0.22,baseY+1.88,z+0.02,0.06,0.16,0.18,0,0,SKIN2,1);
   rbox(x+0.22,baseY+1.88,z+0.02,0.06,0.16,0.18,0,0,SKIN2,1);
   // ---- face (front = -z), no outline on small features ----
@@ -1348,13 +1357,22 @@ function onDeath(){
   STATE='dead';
   if(window.__SIM)return;              // test harness: never touch the real save or the UI
   var d=Math.floor(P.dist);
-  var isBest=d>SAVE.best;
+  var prevBest=Math.floor(SAVE.best);
+  var isBest=d>prevBest;
   if(isBest)SAVE.best=d;
   saveGame();
   setTimeout(function(){
     el('overTitle').textContent=P.deathReason==='سقطت'?'وقعت من السطح':'خبطت في حاجة';
-    el('oDist').textContent=d;el('oMoney').textContent=SAVE.money;el('oBest').textContent=Math.floor(SAVE.best);
-    el('oMsg').textContent=isBest?'رقم قياسي جديد!':'أحسن مسافة عندك '+Math.floor(SAVE.best)+' متر. جرّب تاني.';
+    el('oDist').textContent=d;el('oMoney').textContent=SAVE.money;
+    if(isBest){
+      el('oBest').textContent=prevBest;
+      el('oBestL').textContent='أحسنك القديم';
+      el('oMsg').textContent=prevBest>0?('رقم قياسي جديد! كسرت '+prevBest+' متر.'):'أول جولة ليك — رقم قياسي جديد!';
+    }else{
+      el('oBest').textContent=Math.floor(SAVE.best);
+      el('oBestL').textContent='أحسن';
+      el('oMsg').textContent='أحسن مسافة عندك '+Math.floor(SAVE.best)+' متر. جرّب تاني.';
+    }
     showScreen('over');syncHUD();
     el('hud').classList.remove('on');el('ctrls').classList.remove('on');
   },800);
