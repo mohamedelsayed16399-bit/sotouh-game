@@ -717,6 +717,7 @@ function buildStatic(){
     drawPlatform(pl,THEMES[(pl.thIdx===undefined?W.themeIdx:pl.thIdx)%THEMES.length]);
   }
   drawStreet(th);
+  drawCity(th);
   // no distant skyline band: at 140-250m the fog (98-245) already washes it to the sky colour,
   // so it read as pale slabs floating over the roofs and could cover the sun. See shots/skyline_iso.png.
 }
@@ -946,6 +947,45 @@ function drawUnderBuilding(p,th){
   if(x1-x0>5)box(x1-1.9,top-1.05,zf-0.3,0.7,0.55,0.42,[170,172,178],1.0);
 }
 var STREET=null;
+// mid-distance city blocks: the place you are running above, not a horizon band.
+// every block is a pure function of its cell index, so nothing here touches the world RNG stream
+// and the same seed lays out the same city. Tops stop at y=-4, below every roof, so a block can
+// never stand in front of the run.
+function h32(n){
+  n=(n^61)^(n>>>16);n=n+(n<<3);n=n^(n>>>4);
+  n=Math.imul(n,0x27d4eb2d);n=n^(n>>>15);
+  return n>>>0;
+}
+function drawCity(th){
+  if(window.__NOCITY)return;
+  var cell=13, zA=Math.floor((P.z-165)/cell), zB=Math.floor((P.z+25)/cell);
+  for(var ci=zA;ci<=zB;ci++){
+    for(var si=0;si<2;si++){
+      var side=si?-1:1;
+      var h=h32(ci*2654435761+side*40503);
+      var x=side*(9.0+(h%8)*0.8);                // 9 .. 14.6 m off the run
+      var w=5.5+((h>>>5)%7)*0.9;
+      var d=5.0+((h>>>9)%6)*0.9;
+      var zc=ci*cell+((h>>>13)%cell);
+      var hh=23+((h>>>17)%12);                   // 23..34 m tall from the street
+      var base=-30.4;                             // they stand on the street, not floating above it
+      var top=base+hh;                           // -7 .. -1, just under the roof line
+      if(top>-1)top=-1;
+      var c=th.wall[(h>>>21)%th.wall.length];
+      var tone=0.72+((h>>>25)%20)*0.012;
+      var col=mix3(shade(c,tone),th.fogCol,0.34);   // distance haze, so the side reads as city not as a fence of boxes
+      box(x,base+(top-base)/2,zc,w,top-base,d,col,1.0);
+      box(x,top-0.5,zc,w*0.94,0.9,d*0.94,shade(col,0.86),1.0);   // parapet band on the roof
+      plate(x-w/2,x+w/2,zc-d/2,zc+d/2,top+0.03,shade(col,0.88),1.0);
+      // a second, lower block behind it so the side never reads as one flat slab
+      if(((h>>>28)&3)===0){
+        var x2=x+side*(w*0.9), z2=zc+cell*0.45;
+        var h2=19+((h>>>3)%9), t2=base+h2; if(t2>-4)t2=-4;
+        box(x2,base+(t2-base)/2,z2,w*0.8,t2-base,d*0.9,shade(col,0.86),1.0);
+      }
+    }
+  }
+}
 function drawStreet(th){
   if(!STREET){
     STREET=[];var rs=mulberry32(9091);
@@ -1479,7 +1519,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r48 · 06:35';
+var BUILD='r52 · 06:57';
 
 function loadGame(){
   try{
@@ -2058,6 +2098,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else boot();
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r48 · 06:35</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r52 · 06:57</div>
 </body>
 </html>
