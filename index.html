@@ -9,7 +9,7 @@
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
 html,body{width:100%;height:100%;overflow:hidden;background:#120a22;font-family:"Segoe UI",Tahoma,Arial,sans-serif;touch-action:none}
 #wrap{position:fixed;inset:0;overflow:hidden}
-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;opacity:0;transition:opacity .4s ease}
 .ui{position:absolute;inset:0;pointer-events:none;direction:rtl}
 /* ---------- HUD ---------- */
 #hud{opacity:0;transition:opacity .25s}
@@ -1558,7 +1558,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r67 · 09:17';
+var BUILD='r70 · 09:34';
 
 function loadGame(){
   try{
@@ -1810,7 +1810,10 @@ function bindInput(){
     else if(e.code==='ArrowLeft'){e.preventDefault();moveLane(-1);}
   });
   // menus
-  el('btnPlay').onclick=function(){startGame();try{sClick();}catch(e){}};
+  el('btnPlay').onclick=function(){
+    // a tap that lands while the shaders are still compiling is kept, not dropped
+    if(!READY){WANT_PLAY=true;el('btnPlay').textContent='لحظة…';return;}
+    startGame();try{sClick();}catch(e){}};
   el('btnAgain').onclick=function(){startGame();try{sClick();}catch(e){}};
   el('btnRevive').onclick=function(){tryRevive();};
   el('btnMenu').onclick=function(){toMenu();try{sClick();}catch(e){}};
@@ -1884,6 +1887,7 @@ function render(){
   drawCoins(GAME_T);
   drawParts();
   drawBatch(vbuf2,vn2,g2buf,mvp,camPos,th);
+  if(!CV_SHOWN){CV_SHOWN=true;try{cv.style.opacity=1;}catch(e){}}   // first frame is up: fade the 3D in
 }
 
 /* ---------- perf panel (?perf=1) ---------- */
@@ -1914,7 +1918,7 @@ function perfTick(raw){
 }
 
 /* ---------- loop ---------- */
-var lastT=0,loopRunning=false;
+var lastT=0,loopRunning=false,CV_SHOWN=false;
 function startLoop(){if(loopRunning)return;loopRunning=true;lastT=0;requestAnimationFrame(loop);}
 function loop(ts){
   if(!lastT)lastT=ts;
@@ -2227,20 +2231,39 @@ window.__TEST={
 };
 
 /* ---------- boot ---------- */
+// Two phases. Phase 1 is DOM only and runs inside the inline script, so the browser can paint the
+// menu the moment that script ends. Phase 2 compiles the shaders and builds the first world after
+// that paint: on a slow phone those are ~1.1s of work that used to sit in front of a blank screen.
+var READY=false,WANT_PLAY=false;
 function boot(){
   loadGame();
-  if(GL_OK)initGL();
-  else{
+  bindInput();
+  if(!GL_OK){
     document.getElementById('wrap').innerHTML=
       '<div style="color:#fff;padding:40px;font-size:16px;line-height:2">المتصفح مش بيدعم WebGL، جرّب تحديث كروم.</div>';
     return;
   }
-  resetPlayer();
-  bindInput();
   syncHUD();
   showScreen('menu');
   try{var bd=document.getElementById('build');if(bd)bd.textContent=BUILD;console.log('sotouh '+BUILD);}catch(e){}
+  window.__BOOT1=Math.round(performance.now());
+  requestAnimationFrame(function(){setTimeout(ready,0);});
+}
+function ready(){
+  initGL();
+  // yield after the shader compile: a tap that landed while the button was still dead gets
+  // dispatched here, so the player sees it answered instead of waiting out the whole boot
+  setTimeout(function(){
+    resetPlayer();
+    setTimeout(finishBoot,0);
+  },0);
+}
+function finishBoot(){
+  syncHUD();
+  showScreen('menu');
   startLoop();
+  READY=true;window.__READY=true;window.__READYAT=Math.round(performance.now());
+  if(WANT_PLAY){WANT_PLAY=false;el('btnPlay').textContent='ابدأ الجري';startGame();}
   var q=location.search;
   if(q.indexOf('auto=1')>=0){
     window.__AUTO=true;setSeedFromClock();startGame();
@@ -2250,6 +2273,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else boot();
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r67 · 09:17</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r70 · 09:34</div>
 </body>
 </html>
