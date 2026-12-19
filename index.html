@@ -1595,7 +1595,7 @@ function leadNote(t,f){
 }
 var MEL=[0,2,3,4,3,2,1,0,0,3,4,6,4,3,2,1];
 // a second lead line, so the loop does not repeat the same eight notes for a whole run
-var MEL_B=[4,3,2,3,4,5,4,3,2,1,0,1,2,3,4,5];
+var MEL_B=[7,6,4,5,7,6,4,2,7,6,4,5,7,4,2,4];   // an octave up and wider: a second line, not a variation
 function schedMusic(){
   if(!AUD.ctx||!AUD.on)return;
   var spb=0.135; // 8th at ~222bpm feel / energetic
@@ -1623,7 +1623,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r102 · 12:23';
+var BUILD='r103 · 12:27';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -2451,6 +2451,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else boot();
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r102 · 12:23</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r103 · 12:27</div>
 </body>
 </html>
