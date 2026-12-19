@@ -26,6 +26,10 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;opacity:0;
   border-radius:3px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.5),0 1px 3px rgba(0,0,0,.4)}
 #hMoney{top:12px;right:10px;font-size:17px}
 #hGem{top:52px;right:10px;color:#9fe8ff;border-color:rgba(140,220,255,.4)}
+#hShield{top:92px;right:10px;color:#c8ecff;border-color:rgba(150,215,255,.45);display:none}
+.shieldico{background:linear-gradient(180deg,#d6f2ff,#57b3e6 58%,#1f6ea8);
+  border-radius:50% 50% 44% 44%/26% 26% 74% 74%;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.5),0 1px 3px rgba(0,0,0,.4)}
 #hDist{top:12px;left:10px;flex-direction:column;align-items:flex-start;gap:0;padding:5px 12px;color:#fff}
 #hDist b{font-size:19px;line-height:1.05}
 #hDist span{font-size:10px;color:#c9bde8;font-weight:600}
@@ -112,6 +116,7 @@ h1{font-size:44px;font-weight:900;color:#ffe9a8;letter-spacing:2px;
     <div id="hud">
       <div class="pill" id="hMoney"><span class="ico coin"></span><span id="money">0</span></div>
       <div class="pill" id="hGem"><span class="ico gem"></span><span id="gems">0</span></div>
+      <div class="pill" id="hShield"><span class="ico shieldico"></span><span id="shieldN">0</span></div>
       <div class="pill" id="hDist"><b id="dist">0</b><span>متر</span></div>
       <div id="hBest">أحسن مسافة: <span id="best">0</span> م</div>
       <div id="combo"></div>
@@ -1591,7 +1596,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r90 · 11:43';
+var BUILD='r91 · 11:51';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -1681,6 +1686,9 @@ function syncHUD(){
   el('mGem').textContent=SAVE.gems;
   el('sMoney').textContent=SAVE.money;
   el('sGem').textContent=SAVE.gems;
+  // the shield is bought with coins but had no face: it shows while you still have one left
+  var hs=el('hShield'),sh=P.shield|0;
+  if(hs){hs.style.display=sh>0?'flex':'none';el('shieldN').textContent=sh;}
 }
 
 /* ---------- shop ---------- */
@@ -2403,6 +2411,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else boot();
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r90 · 11:43</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r91 · 11:51</div>
 </body>
 </html>
