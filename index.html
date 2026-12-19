@@ -578,12 +578,17 @@ function drawSky(th){
   gl.activeTexture(gl.TEXTURE0);
   gl.enable(gl.DEPTH_TEST);
 }
-function drawBatch(arr,count,buf,mvp,campos,th){
+var STATIC_DIRTY=true;                     // the static batch only changes when the world rebuilds
+function drawBatch(arr,count,buf,mvp,campos,th,cached){
   if(count<=0)return;
   var cap=arr.length/7;
   if(count>cap)count=cap-(cap%3);          // never ask GL for memory we did not upload
   gl.bindBuffer(gl.ARRAY_BUFFER,buf);
-  gl.bufferData(gl.ARRAY_BUFFER,arr.subarray(0,count*7),gl.DYNAMIC_DRAW);
+  // re-uploading 1.2 MB of unchanged geometry every frame is pure waste: do it on change only
+  if(!cached||STATIC_DIRTY){
+    gl.bufferData(gl.ARRAY_BUFFER,arr.subarray(0,count*7),cached?gl.STATIC_DRAW:gl.DYNAMIC_DRAW);
+    if(cached)STATIC_DIRTY=false;
+  }
   gl.enableVertexAttribArray(U.aPos);gl.vertexAttribPointer(U.aPos,3,gl.FLOAT,false,28,0);
   gl.enableVertexAttribArray(U.aCol);gl.vertexAttribPointer(U.aCol,3,gl.FLOAT,false,28,12);
   gl.enableVertexAttribArray(U.aA);gl.vertexAttribPointer(U.aA,1,gl.FLOAT,false,28,24);
@@ -1665,7 +1670,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r129 · 14:07';
+var BUILD='r130 · 14:12';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -2103,8 +2108,8 @@ function render(){
   gl.clear((window.__NOCLEAR?0:gl.COLOR_BUFFER_BIT)|gl.DEPTH_BUFFER_BIT);
   drawSky(th);
   gl.useProgram(prog);
-  if(W.statDirty){buildStatic();W.statDirty=false;}
-  drawBatch(vbuf,vn,gbuf,mvp,camPos,th);
+  if(W.statDirty){buildStatic();W.statDirty=false;STATIC_DIRTY=true;}
+  drawBatch(vbuf,vn,gbuf,mvp,camPos,th,true);
   resetDyn();
   drawShadow();
   drawPlayer();
@@ -2521,6 +2526,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else boot();
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r129 · 14:07</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r130 · 14:12</div>
 </body>
 </html>
