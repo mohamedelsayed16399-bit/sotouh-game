@@ -2213,7 +2213,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0,LASTFRAME_T=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r238 · 21:10';
+var BUILD='r243 · 21:32';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -3357,7 +3357,7 @@ function charLoad(){
   if(CHAR.loadTried||!window.THREE||!THREE.GLTFLoader)return;
   CHAR.loadTried=true;
   var L=new THREE.GLTFLoader();
-  L.load('models/male_casual.glb',function(g){
+  L.load('models/player.glb',function(g){
     try{charAttach(g);}catch(e){console.warn('character attach failed',e);}
   },undefined,function(e){console.warn('character load failed',e);});
 }
@@ -3420,14 +3420,13 @@ function charAttach(g){
       // and renders pure black however much light hits it. Clamp metalness down and, when the
       // material carries no texture at all, give it a plain cloth/skin tone so the sun and the
       // hemisphere fill have something to shade.
-      charDress(o);
       var ms=o.material?(Array.isArray(o.material)?o.material:[o.material]):[];
       for(var mi=0;mi<ms.length;mi++){
         var m=ms[mi];if(!m)continue;
         if(m.metalness!==undefined&&m.metalness>0.35)m.metalness=0.05;
         if(m.roughness!==undefined&&m.roughness<0.45)m.roughness=0.85;
         if(!m.map&&m.color){m.color.setHex(0xffffff);}   // white: the vertex colours carry the cloth and skin
-        if(!m.map)m.vertexColors=true;
+        if(!m.map&&o.geometry&&o.geometry.attributes&&o.geometry.attributes.color)m.vertexColors=true;
         if(m.envMapIntensity!==undefined)m.envMapIntensity=0;
         m.needsUpdate=true;
       }
@@ -3439,11 +3438,14 @@ function charAttach(g){
   // box put a 2.02 m "collision height" model on screen several times too big: it filled the
   // frame from the chase camera. getVertexPosition applies the skin, so it measures the drawn
   // thing. charFit() below is the fix; test/charfit.js fails if it is reverted.
-  var bb=charSkinnedBox(model);
-  var h=Math.max(0.001,bb.max.y-bb.min.y);
-  var s=2.02/h;                       // the box man was 2.01 tall: same collision height, world untouched
-  model.scale.setScalar(s);
-  model.position.y=-bb.min.y*s;       // feet on the roof plane
+  // ---- SIZE: this model needs NO scaling, and every attempt to fit it made it worse ----
+  // Its node units are centimetres (the bind-pose box measures ~163 units tall) but its skeleton
+  // carries the centimetre-to-metre factor itself, so the body the GPU draws is already about
+  // 1.6 m. Scaling the mesh root exploded the skinning (mesh and bones disagreed, r239: a giant);
+  // scaling a Group above the armature scaled the bones as well and drew a two-pixel man
+  // (r242: a magenta dot at the player's feet). The measured relation between the two attempts is
+  // linear, which is what pins the drawn height at scale 1 to ~1.6 m: right for a person.
+  // So: no scale, feet on the roof plane at the group origin.
   var grp=new THREE.Group();
   grp.add(model);
   grp.rotation.y=Math.PI;             // the model faces +z, the runner faces -z
@@ -3451,12 +3453,16 @@ function charAttach(g){
   CHAR.grp=grp;
   CHAR.mixer=new THREE.AnimationMixer(model);
   CHAR.actions={};
+  // clip names arrive namespaced ("CharacterArmature|Run"): key them by the bare name too, so the
+  // state machine asks for Run and gets Run whatever the exporter decided to prefix it with
   for(var i=0;i<g.animations.length;i++){
     var c=g.animations[i];
-    CHAR.actions[c.name]=CHAR.mixer.clipAction(c);
+    var nm=c.name.indexOf('|')>=0?c.name.split('|').pop():c.name;
+    CHAR.actions[nm]=CHAR.mixer.clipAction(c);
+    CHAR.actions[c.name]=CHAR.actions[nm];
   }
   CHAR.ready=true;
-  charPlay('Man_Idle',0);
+  charPlay('Idle',0);
 }
 
 function charPlay(name,fade){
@@ -3469,29 +3475,49 @@ function charPlay(name,fade){
 }
 
 function charPunch(){
-  if(!CHAR.actions||!CHAR.actions['Man_Punch'])return;
-  var a=CHAR.actions['Man_Punch'];
+  if(!CHAR.actions||!CHAR.actions['Punch'])return;
+  var a=CHAR.actions['Punch'];
   a.setLoop(THREE.LoopOnce,1);
   a.clampWhenFinished=true;
   a.reset().fadeIn(0.08).play();
-  CHAR.cur='Man_Punch';
+  CHAR.cur='Punch';
   CHAR.mixer.addEventListener('finished',function(e){
     if(e.action===a){CHAR.cur='';charPlay(charStateName(),0.15);}
   },{once:true});
 }
 
 function charStateName(){
-  if(!P.alive)return 'Man_Death';
-  if(!P.grounded)return 'Man_Jump';
-  return 'Man_Run';
+  if(!P.alive)return 'Death';
+  if(!P.grounded)return 'Jump';
+  return 'Run';
+}
+
+// second fit pass, once, after the model is in the scene and a frame has been rendered:
+// the geometry box is the bind pose, the GPU draws the skinned pose, and for some exports the two
+// disagree by a lot. Measure what is actually drawn and correct the scale to the 2.02 m the
+// collision box uses, then put the feet back on the roof.
+function charRefit(){
+  var model=CHAR.grp.children[0];
+  var bb=new THREE.Box3().setFromObject(model);
+  if(bb.isEmpty())return;
+  var h=bb.max.y-bb.min.y;
+  if(!(h>0.05))return;
+  var k=2.02/h;
+  if(Math.abs(k-1)<0.02){model.position.y-=(bb.min.y-P.y);return;}
+  model.scale.multiplyScalar(k);
+  model.updateMatrixWorld(true);
+  var bb2=charSkinnedBox(model);
+  if(!bb2.isEmpty())model.position.y-=(bb2.min.y-P.y);
+  CHAR.refitScale=(CHAR.refitScale||1)*k;
 }
 
 function charTick(dt){
   if(!CHAR.ready)return;
   var g=CHAR.grp;
+
   g.position.set(P.x,P.y,P.z);
   g.visible=P.alive||STATE==='over';
-  if(CHAR.cur!=='Man_Punch'){
+  if(CHAR.cur!=='Punch'){
     var want=charStateName();
     if(want!==CHAR.cur)charPlay(want,0.18);
   }
@@ -3499,6 +3525,6 @@ function charTick(dt){
 }
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="cb6205ff 172531">r238 · 21:10 · cb6205ff</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="6df4af63 174091">r243 · 21:32 · 6df4af63</div>
 </body>
 </html>
