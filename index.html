@@ -2339,7 +2339,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0,LASTFRAME_T=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r269 · 22:50';
+var BUILD='r272 · 23:00';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -3338,7 +3338,12 @@ else boot();
    Same geometry, same per-face colours, same camera: the only difference is that
    a real DirectionalLight with a shadow map replaces the baked colour shading.
    The old renderer stays the default until this path passes its visual gate. */
-var THREE_ON=/[?&]three=1/.test(location.search);   // opt-in until the port + rig pass their visual gate
+// The rigged character, the CC0 rooftop props and the real shadow pass live on this path. It used to
+// be opt-in behind ?three=1, which meant the plain link — the one the player taps — drew the blocky
+// stand-in and the procedural props while every visual round was tuned against the good path. It is
+// on by default now. ?two=1 is the one-build escape hatch back to the 2D path, and if three.min.js
+// itself fails to load the game degrades to the 2D path rather than to a blank screen.
+var THREE_ON=!/[?&]two=1/.test(location.search);
 var T3={ready:false,ren:null,scene:null,cam:null,smesh:null,dmesh:null,light:null,fog:null,tried:false};
 
 function threeLoad(){
@@ -3347,7 +3352,7 @@ function threeLoad(){
   var s=document.createElement('script');
   s.src='lib/three.min.js';
   s.onload=function(){try{threeInit();}catch(e){console.warn('three init failed',e);}};
-  s.onerror=function(){console.warn('three.min.js did not load');};
+  s.onerror=function(){console.warn('three.min.js did not load: falling back to the 2D path');THREE_ON=false;};
   document.head.appendChild(s);
 }
 
@@ -3493,15 +3498,47 @@ var CHAR_CLIPMAP={'Fist.L':'Hand.L','Fist.R':'Hand.R'};
 // kayquer/low-poly-characters-rigged-animated ships Portuguese clip names with the rig:
 // parado=stand, correr=run, pular=jump, empurrar=push (the punch), sentar=sit (the death fall)
 var CHAR_CLIPALIAS={'parado':'Idle','correr':'Run','pular':'Jump','empujar':'Punch','empurrar':'Punch','sentar':'Death'};
+// The character model can fail for a real reason (a slow link, a renamed file, a bad CDN minute) and
+// the scene has a blocky stand-in to fall back on. That swap must never happen silently: a silent
+// fallback reports success while the player sees something else, which is the one failure mode this
+// project has been bitten by repeatedly. So: one retry with a cache-buster, a console line naming the
+// reason, a visible marker on screen if it still fails, and CHAR.state for any test to assert on.
+var CHAR_STATE='loading',CHAR_FAILS=0,CHAR_ERR='';window.__CHARSTATE='loading';
+function charMarkFallback(why){
+  try{
+    if(document.getElementById('charmark'))return;
+    var d=document.createElement('div');
+    d.id='charmark';
+    d.title='character model failed: '+why;
+    d.textContent='\u26a0';
+    d.style.cssText='position:fixed;right:6px;top:6px;z-index:60;width:12px;height:12px;border-radius:6px;'+
+      'background:rgba(200,60,50,.85);color:#fff;font:10px/12px monospace;text-align:center;pointer-events:none';
+    document.body.appendChild(d);
+  }catch(e){}
+}
 function charLoad(){
   if(CHAR.loadTried||!window.THREE||!THREE.GLTFLoader)return;
   CHAR.loadTried=true;
   var L=new THREE.GLTFLoader();
   var man=null,clips=null,done=function(){
     if(!man||!clips)return;
-    try{charAttach(man,clips);}catch(e){console.warn('character attach failed',e);}
+    try{charAttach(man,clips);CHAR_STATE='live';window.__CHARSTATE='live';}
+    catch(e){CHAR_STATE='attach-failed';window.__CHARSTATE='attach-failed';console.warn('character attach failed',e);}
   };
-  L.load('models/citizen.glb',function(g){man=g;clips=g;done();},undefined,function(e){console.warn('character load failed',e);});
+  function fail(e){
+    CHAR_FAILS++;CHAR_ERR=String((e&&(e.message||e.type))||e||'unknown');
+    console.warn('character load failed ('+CHAR_FAILS+'): '+CHAR_ERR);
+    if(CHAR_FAILS===1){
+      // one retry, cache-busted: a stale or half-written response is the most common cause
+      setTimeout(function(){
+        L.load('models/citizen.glb?r='+Date.now(),function(g){man=g;clips=g;done();},undefined,fail);
+      },1200);
+      return;
+    }
+    CHAR_STATE='fallback';window.__CHARSTATE='fallback';
+    charMarkFallback(CHAR_ERR);
+  }
+  L.load('models/citizen.glb',function(g){man=g;clips=g;done();},undefined,fail);
 }
 
 // rename a clip's tracks onto the target skeleton; tracks whose bone does not exist are dropped
@@ -3792,6 +3829,6 @@ function propTick(){
 }
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="56ec4235 189573">r269 · 22:50 · 56ec4235</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="ed890cc3 191735">r272 · 23:00 · ed890cc3</div>
 </body>
 </html>
