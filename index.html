@@ -1845,7 +1845,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r200 · 18:58';
+var BUILD='r201 · 19:05';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -2778,7 +2778,7 @@ function threeLoad(){
   if(!THREE_ON||T3.tried)return;
   T3.tried=true;
   var s=document.createElement('script');
-  s.src='three.min.js';
+  s.src='lib/three.min.js';
   s.onload=function(){try{threeInit();}catch(e){console.warn('three init failed',e);}};
   s.onerror=function(){console.warn('three.min.js did not load');};
   document.head.appendChild(s);
@@ -2823,7 +2823,7 @@ function threeInit(){
   T3.ready=true;T3.ren=R;T3.scene=sc;T3.cam=cam;T3.smesh=sm;T3.dmesh=dm;T3.light=sun;T3.fog=sc.fog;
   // the rigged character rides on the same local repo: loader, then model
   var s2=document.createElement('script');
-  s2.src='GLTFLoader.js';
+  s2.src='lib/GLTFLoader.js';
   s2.onload=function(){try{charLoad();}catch(e){console.warn('charLoad',e);}};
   s2.onerror=function(){console.warn('GLTFLoader.js did not load');};
   document.head.appendChild(s2);
@@ -2968,6 +2968,6 @@ function charTick(dt){
 }
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="e674554e 141597">r200 · 18:58 · e674554e</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="a9f7b273 141605">r201 · 19:05 · a9f7b273</div>
 </body>
 </html>
