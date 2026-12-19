@@ -187,22 +187,29 @@ var FS=[
 ].join('\n');
 
 var SKY_VS=['attribute vec2 aP;varying vec2 vUv;void main(){vUv=aP*0.5+0.5;gl_Position=vec4(aP,0.999,1.0);}'].join('\n');
+// the sun is drawn at display time, not baked, so two themes can never show two suns at once
+var SUN_GLSL=[
+'vec3 sunAdd(vec3 c,vec3 sun,vec2 p,float s,float aspect,float a){',
+' if(a<=0.001)return c;',
+' float d=length(vec2((vUv.x-p.x)*aspect,vUv.y-p.y));',
+' float g=exp(-d*d*5.0/max(s,0.001))*0.28;',
+' float wide=exp(-d*d/(0.42*0.42)*1.7);',
+' float sb=max(max(c.r,c.g),c.b);float sk=clamp(1.18-sb,0.28,1.0);',
+' vec3 o=sun*g*sk;',
+' o+=sun*wide*0.34*sk;',
+' o+=vec3(1.0,0.97,0.88)*smoothstep(s*0.60,s*0.14,d)*0.60*sk;',
+' o+=sun*smoothstep(s*0.9,s*0.55,d)*0.45*sk;',
+' return c+o*a;}'].join('\n');
 var SKY_FS=[
 'precision mediump float;varying vec2 vUv;',
 'uniform vec3 uTop;uniform vec3 uHor;uniform vec3 uSunC;uniform vec2 uSunP;uniform float uSunS;',
-'uniform float uStars;uniform float uTime;uniform float uAspect;',
+'uniform float uSunA;uniform float uStars;uniform float uTime;uniform float uAspect;',
 'float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}',
+SUN_GLSL,
 'void main(){',
 'vec3 hor=uHor*0.0039215686;vec3 top=uTop*0.0039215686;vec3 sun=uSunC*0.0039215686;',
 'vec3 c=mix(hor,top,pow(clamp(vUv.y,0.0,1.0),0.85));',
-'float d=length(vec2((vUv.x-uSunP.x)*uAspect,vUv.y-uSunP.y));',
-'float g=exp(-d*d*5.0/max(uSunS,0.001))*0.28;',
-'float wide=exp(-d*d/(0.42*0.42)*1.7);',
-'float sb=max(max(c.r,c.g),c.b);float sk=clamp(1.18-sb,0.28,1.0);',
-'c+=sun*g*sk;',
-'c+=sun*wide*0.34*sk;',                                  // wide warm wash: the sun lights the sky
-'c+=vec3(1.0,0.97,0.88)*smoothstep(uSunS*0.60,uSunS*0.14,d)*0.60*sk;',   // hot core: the sun is the brightest thing on screen
-'c+=sun*smoothstep(uSunS*0.9,uSunS*0.55,d)*0.45*sk;',
+'c=sunAdd(c,sun,uSunP,uSunS,uAspect,uSunA);',
 'if(uStars>0.5){vec2 gq=floor(vUv*vec2(150.0,190.0));float h=hash(gq);',
 'float tw=0.55+0.45*sin(uTime*2.0+h*40.0);',
 'c+=vec3(step(0.9935,h)*tw*clamp(1.0-vUv.y*0.4,0.0,1.0));}',
@@ -218,19 +225,41 @@ function mkProg(vs,fs){
 }
 
 var prog,progSky,U={},skyBuf,skyU={};
-var progSkyTex,skyTexU={},skyTex=null,skyFBO=null,skyBakeKey='',skyBakeCount=0;
+var progSkyTex,skyTexU={},skyBakeKey='',skyBakeCount=0;
+// two bake slots: the theme switch crossfades the old sky into the new one instead of cutting.
+// only one draw call either way - the fade is a mix() inside the same fullscreen quad.
+var skySlots=[{tex:null,fbo:null},{tex:null,fbo:null}],skyCur=0;
+var FOGOV={fogCol:[0,0,0],fogS:98,fogE:245};
 var SKY_TEX_FS=[
 'precision mediump float;varying vec2 vUv;',
-'uniform sampler2D uSky;uniform float uStars;uniform float uTime;',
+'uniform sampler2D uSky;uniform sampler2D uPrev;uniform float uFade;',
+'uniform vec3 uSunC1;uniform vec2 uSunP1;uniform float uSunS1;uniform float uSunA1;',
+'uniform vec3 uSunC2;uniform vec2 uSunP2;uniform float uSunS2;uniform float uSunA2;',
+'uniform float uStars;uniform float uTime;uniform float uAspect;',
 'float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}',
+SUN_GLSL,
 'void main(){vec3 c=texture2D(uSky,vUv).rgb;',
+'if(uFade<0.999){c=mix(texture2D(uPrev,vUv).rgb,c,clamp(uFade,0.0,1.0));}',
+'c=sunAdd(c,uSunC1,uSunP1,uSunS1,uAspect,uSunA1);',
+'c=sunAdd(c,uSunC2,uSunP2,uSunS2,uAspect,uSunA2);',
 'if(uStars>0.5){vec2 gq=floor(vUv*vec2(150.0,190.0));float h=hash(gq);',
 'float tw=0.55+0.45*sin(uTime*2.0+h*40.0);',
 'c+=vec3(step(0.9935,h)*tw*clamp(1.0-vUv.y*0.4,0.0,1.0));}',
-'gl_FragColor=vec4(c,1.0);}'].join('\n');
-var MAXV=46000;
+'gl_FragColor=vec4(c,1.0);}'
+].join('\n');
+// capacity, not a guess: the city outgrew 46k vertices (7 roofs at once = ~57k) and every vertex
+// past the end was dropped while the draw still asked for it. Grow instead of assuming.
+var MAXV=46000, MAXV2=20000;
 var vbuf=new Float32Array(MAXV*7), vn=0;
-var vbuf2=new Float32Array(20000*7), vn2=0;
+var vbuf2=new Float32Array(MAXV2*7), vn2=0;
+function ensureCap(need,dyn){
+  var cap=dyn?MAXV2:MAXV;
+  if(need<=cap)return;
+  var ncap=cap;while(ncap<need)ncap*=2;
+  var nb=new Float32Array(ncap*7);
+  nb.set(dyn?vbuf2:vbuf);
+  if(dyn){vbuf2=nb;MAXV2=ncap;}else{vbuf=nb;MAXV=ncap;}
+}
 var PIXEL_BUDGET=720000;
 var gbuf,g2buf;
 
@@ -243,14 +272,19 @@ function initGL(){
   U.uFogCol=gl.getUniformLocation(prog,'uFogCol');U.uTint=gl.getUniformLocation(prog,'uTint');
   progSky=mkProg(SKY_VS,SKY_FS);
   skyU.aP=gl.getAttribLocation(progSky,'aP');
-  ['uTop','uHor','uSunC','uSunP','uSunS','uStars','uTime'].forEach(function(k){
+  ['uTop','uHor','uSunC','uSunP','uSunS','uSunA','uStars','uTime'].forEach(function(k){
     skyU[k]=gl.getUniformLocation(progSky,k);});
   skyU.uAspect=gl.getUniformLocation(progSky,'uAspect');
   progSkyTex=mkProg(SKY_VS,SKY_TEX_FS);
   skyTexU.aP=gl.getAttribLocation(progSkyTex,'aP');
   skyTexU.uSky=gl.getUniformLocation(progSkyTex,'uSky');
+  skyTexU.uPrev=gl.getUniformLocation(progSkyTex,'uPrev');
+  skyTexU.uFade=gl.getUniformLocation(progSkyTex,'uFade');
   skyTexU.uStars=gl.getUniformLocation(progSkyTex,'uStars');
   skyTexU.uTime=gl.getUniformLocation(progSkyTex,'uTime');
+  skyTexU.uAspect=gl.getUniformLocation(progSkyTex,'uAspect');
+  ['uSunC1','uSunP1','uSunS1','uSunA1','uSunC2','uSunP2','uSunS2','uSunA2'].forEach(function(k){
+    skyTexU[k]=gl.getUniformLocation(progSkyTex,k);});
   skyBuf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,skyBuf);
   gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,-1,1,1,-1,1,1]),gl.STATIC_DRAW);
   gbuf=gl.createBuffer();g2buf=gl.createBuffer();
@@ -282,6 +316,7 @@ function addTri(arr,n,p0,p1,p2,col,l,alpha){
 }
 /* quad given 4 corners in CCW order */
 function quad(p0,p1,p2,p3,col,l,dyn,alpha){
+  ensureCap((dyn?vn2:vn)+6,dyn);
   var arr=dyn?vbuf2:vbuf,n=dyn?vn2:vn;
   n=addTri(arr,n,p0,p1,p2,col,l,alpha);n=addTri(arr,n,p0,p2,p3,col,l,alpha);
   if(dyn)vn2=n;else vn=n;
@@ -318,6 +353,7 @@ function cyl(cx,cy,cz,r,h,seg,col,l,topCol){
     quad([x0,y0,z0],[x1,y0,z1],[x1,y1,z1],[x0,y1,z0],col,l||1);
     quad([x0,y1,z0],[x1,y1,z1],[x1,y0,z1],[x0,y0,z0],col,(l||1)*0.92);
     FLAT=1;
+    ensureCap(vn+12,false);
     vn=addTri(vbuf,vn,[cx,y1,cz],[x0,y1,z0],[x1,y1,z1],topCol||col,(l||1)*1.02);
     vn=addTri(vbuf,vn,[cx,y1,cz],[x1,y1,z1],[x0,y1,z0],topCol||col,(l||1)*1.02);
     vn=addTri(vbuf,vn,[cx,y0,cz],[x1,y0,z1],[x0,y0,z0],col,(l||1)*0.5);
@@ -346,6 +382,7 @@ function gdisc(cx,cy,cz,rx,rz,col,alpha,seg,ang){
     var a0=i/seg*6.28318,a1=(i+1)/seg*6.28318;
     function pt(a){return [cx+ux*Math.cos(a)*rx+vx*Math.sin(a)*rz,cy,cz+uz*Math.cos(a)*rx+vz*Math.sin(a)*rz];}
     var p1=pt(a1),p2=pt(a0);
+    ensureCap(vn2+3,true);
     vn2=addTri(vbuf2,vn2,[cx,cy,cz],p1,p2,col,1.0,alpha);
   }
 }
@@ -357,6 +394,7 @@ function disc(x,y,z,rx,ry,col,l,alpha){
     var p0=[x,y,z];
     var p1=[x+(cr[0]*Math.cos(a0)*rx+cu[0]*Math.sin(a0)*ry),y+(cr[1]*Math.cos(a0)*rx+cu[1]*Math.sin(a0)*ry),z];
     var p2=[x+(cr[0]*Math.cos(a1)*rx+cu[0]*Math.sin(a1)*ry),y+(cr[1]*Math.cos(a1)*rx+cu[1]*Math.sin(a1)*ry),z];
+    ensureCap(vn2+3,true);
     vn2=addTri(vbuf2,vn2,p0,p1,p2,col,l||1,alpha);
   }
   FLAT=0;
@@ -399,22 +437,28 @@ function resizeGL(){
   if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}
   gl.viewport(0,0,cv.width,cv.height);
 }
+function skySlot(i){
+  if(!skySlots[i].tex){skySlots[i].tex=gl.createTexture();skySlots[i].fbo=gl.createFramebuffer();}
+  return skySlots[i];
+}
 function ensureSkyBake(th){
   if(!GL_OK)return;
   var aspect=cv.width/Math.max(1,cv.height);
   var key=W.themeIdx+'|'+aspect.toFixed(3);
-  if(skyTex&&key===skyBakeKey)return;
+  if(skySlots[skyCur].tex&&key===skyBakeKey)return;
+  // bake into the OTHER slot so the theme we are leaving stays intact for the crossfade
+  var tgt=(skyBakeKey==='')?skyCur:(1-skyCur);
+  var slot=skySlot(tgt);
   skyBakeKey=key;skyBakeCount++;
-  if(!skyTex){skyTex=gl.createTexture();skyFBO=gl.createFramebuffer();}
   var bw=460,bh=Math.max(256,Math.min(1024,Math.round(bw/aspect)));
-  gl.bindTexture(gl.TEXTURE_2D,skyTex);
+  gl.bindTexture(gl.TEXTURE_2D,slot.tex);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,bw,bh,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-  gl.bindFramebuffer(gl.FRAMEBUFFER,skyFBO);
-  gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,skyTex,0);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,slot.fbo);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,slot.tex,0);
   gl.viewport(0,0,bw,bh);
   gl.disable(gl.DEPTH_TEST);
   gl.useProgram(progSky);
@@ -425,6 +469,7 @@ function ensureSkyBake(th){
   gl.uniform3fv(skyU.uSunC,th.sunCol);
   gl.uniform2f(skyU.uSunP,th.sunX,th.sunY);
   gl.uniform1f(skyU.uSunS,th.sunSize);
+  gl.uniform1f(skyU.uSunA,0);      // the sun is added at display time (drawSky), never baked
   gl.uniform1f(skyU.uStars,0);
   gl.uniform1f(skyU.uTime,0);
   gl.uniform1f(skyU.uAspect,aspect);
@@ -432,24 +477,49 @@ function ensureSkyBake(th){
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);
   gl.viewport(0,0,cv.width,cv.height);
   gl.enable(gl.DEPTH_TEST);
+  skyCur=tgt;
 }
 function drawSky(th){
   ensureSkyBake(th);
+  var f=(W.themeFade===undefined)?1:W.themeFade;
+  var pth=THEMES[(W.prevThemeIdx===undefined)?W.themeIdx:W.prevThemeIdx];
   gl.disable(gl.DEPTH_TEST);
   gl.useProgram(progSkyTex);
   gl.bindBuffer(gl.ARRAY_BUFFER,skyBuf);
   gl.enableVertexAttribArray(skyTexU.aP);
   gl.vertexAttribPointer(skyTexU.aP,2,gl.FLOAT,false,0,0);
   gl.activeTexture(gl.TEXTURE0);
-  gl.bindTexture(gl.TEXTURE_2D,skyTex);
+  gl.bindTexture(gl.TEXTURE_2D,skySlots[skyCur].tex);
   gl.uniform1i(skyTexU.uSky,0);
-  gl.uniform1f(skyTexU.uStars,th.stars||0);
+  gl.activeTexture(gl.TEXTURE1);
+  gl.bindTexture(gl.TEXTURE_2D,skySlots[1-skyCur].tex||skySlots[skyCur].tex);
+  gl.uniform1i(skyTexU.uPrev,1);
+  gl.uniform1f(skyTexU.uFade,f);
+  // the old sun is gone by 40% of the fade and the new one rises after 55%,
+  // so there is never a frame with two suns in it.
+  var aOld=Math.max(0,Math.min(1,1-f/0.40));
+  var aNew=Math.max(0,Math.min(1,(f-0.55)/0.45));
+  if(f>=1){aOld=0;aNew=1;}
+  gl.uniform3f(skyTexU.uSunC1,pth.sunCol[0]/255,pth.sunCol[1]/255,pth.sunCol[2]/255);
+  gl.uniform2f(skyTexU.uSunP1,pth.sunX,pth.sunY);
+  gl.uniform1f(skyTexU.uSunS1,pth.sunSize);
+  gl.uniform1f(skyTexU.uSunA1,aOld);
+  gl.uniform3f(skyTexU.uSunC2,th.sunCol[0]/255,th.sunCol[1]/255,th.sunCol[2]/255);
+  gl.uniform2f(skyTexU.uSunP2,th.sunX,th.sunY);
+  gl.uniform1f(skyTexU.uSunS2,th.sunSize);
+  gl.uniform1f(skyTexU.uSunA2,aNew);
+  gl.uniform1f(skyTexU.uAspect,cv.width/Math.max(1,cv.height));
+  // stars belong to a theme, so they fade with it rather than popping in under the old sky
+  gl.uniform1f(skyTexU.uStars,f*(th.stars||0)+(1-f)*(pth.stars||0));
   gl.uniform1f(skyTexU.uTime,performance.now()/1000);
   gl.drawArrays(gl.TRIANGLES,0,6);
+  gl.activeTexture(gl.TEXTURE0);
   gl.enable(gl.DEPTH_TEST);
 }
 function drawBatch(arr,count,buf,mvp,campos,th){
   if(count<=0)return;
+  var cap=arr.length/7;
+  if(count>cap)count=cap-(cap%3);          // never ask GL for memory we did not upload
   gl.bindBuffer(gl.ARRAY_BUFFER,buf);
   gl.bufferData(gl.ARRAY_BUFFER,arr.subarray(0,count*7),gl.DYNAMIC_DRAW);
   gl.enableVertexAttribArray(U.aPos);gl.vertexAttribPointer(U.aPos,3,gl.FLOAT,false,28,0);
@@ -457,8 +527,8 @@ function drawBatch(arr,count,buf,mvp,campos,th){
   gl.enableVertexAttribArray(U.aA);gl.vertexAttribPointer(U.aA,1,gl.FLOAT,false,28,24);
   gl.uniformMatrix4fv(U.uMVP,false,mvp);
   gl.uniform3f(U.uCam,campos[0],campos[1],campos[2]);
-  gl.uniform1f(U.uFogS,th.fogS);gl.uniform1f(U.uFogE,th.fogE);
-  gl.uniform3fv(U.uFogCol,th.fogCol);gl.uniform1f(U.uTint,1);
+  gl.uniform1f(U.uFogS,FOGOV.fogS);gl.uniform1f(U.uFogE,FOGOV.fogE);
+  gl.uniform3fv(U.uFogCol,FOGOV.fogCol);gl.uniform1f(U.uTint,1);
   gl.drawArrays(gl.TRIANGLES,0,count);
 }
 /* ================= world / track ================= */
@@ -467,6 +537,8 @@ var G=36, JUMP_MIN=8.0, JUMP_MAX=12.9, DOUBLE_ADD=9.4;
 // a slide bar must sit at least this far from the roof's far edge.
 // the validator checks BAR_EDGE_MIN-0.5 (10.0): keep them together, a change to one without the other is a silent disagreement.
 var BAR_EDGE_MIN=10.5;
+// seconds the sky and fog take to blend into the next theme
+var THEME_FADE=1.2;
 
 var THEMES=[
  {name:'مغرب',
@@ -500,7 +572,7 @@ var THEMES=[
 ];
 
 var W={plats:[],nextZ:0,obstacles:[],coins:[],gems:[],themeIdx:0,themeDist:0,buildSeed:0,
-       statDirty:true,cache:[]};
+       themeFade:1,prevThemeIdx:0,statDirty:true,cache:[]};
 
 function speedAt(dist){return Math.min(9.6+dist*0.0115,22.5);}
 function airTimeMax(vy){return 2*vy/G;}
@@ -514,7 +586,7 @@ function mkPlatform(zStart,y,dist,safeStart){
   var wide=rnd();
   var halfW=wide<0.3?3.5:(wide<0.72?4.4:5.7);
   var len=rnd()<0.16?rr(4.5,7.5):rr(13,24);
-  var p={z0:zStart,z1:zStart-len,y:y,len:len,halfW:halfW,
+  var p={z0:zStart,z1:zStart-len,y:y,len:len,halfW:halfW,thIdx:W.themeIdx,
          props:[],obs:[],bld:[],seed:Math.floor(rnd()*1e9),
          accent:th.accent[Math.floor(rnd()*th.accent.length)]};
   // ---- obstacles ----
@@ -615,9 +687,15 @@ function ensureWorld(dist){
 function buildStatic(){
   resetStatic();
   var th=THEMES[W.themeIdx];
-  for(var i=0;i<W.plats.length;i++)drawPlatform(W.plats[i],th);
+  // each roof keeps the palette it was built with, so a theme switch recolours the city
+  // roof by roof as new ones come in, instead of repainting everything under the player at once.
+  for(var i=0;i<W.plats.length;i++){
+    var pl=W.plats[i];
+    drawPlatform(pl,THEMES[(pl.thIdx===undefined?W.themeIdx:pl.thIdx)%THEMES.length]);
+  }
   drawStreet(th);
-  drawSkyline(th);
+  // no distant skyline band: at 140-250m the fog (98-245) already washes it to the sky colour,
+  // so it read as pale slabs floating over the roofs and could cover the sun. See shots/skyline_iso.png.
 }
 function clampC(v){return v<0?0:(v>255?255:Math.round(v));}
 function drawPlatform(p,th){
@@ -860,24 +938,6 @@ function drawStreet(th){
     box(c.x,-29.4,cz,c.rot?3.6:1.7,1.1,c.rot?1.7:3.6,col,1.0);
   }
 }
-var SKYLINE=null;
-function drawSkyline(th){
-  if(!SKYLINE){
-    SKYLINE=[];var rs=mulberry32(77123);
-    for(var i=0;i<46;i++){var sx=rs()*220-110;
-      if(Math.abs(sx)<42)sx=(sx<0?-1:1)*(42+rs()*52);
-      SKYLINE.push({x:sx,z:-138-rs()*112,w:8+rs()*12,h:8+rs()*26,d:8+rs()*9,
-                    c:Math.floor(rs()*7),tone:0.82+rs()*0.26});}
-  }
-  for(var k=0;k<SKYLINE.length;k++){
-    var b=SKYLINE[k];
-    var base=th.wall[b.c%th.wall.length];
-    var col=mix3(shade(base,b.tone),th.fogCol,0.30);
-    box(b.x,-9+b.h/2,b.z,b.w,b.h,b.d,col,1.0);
-    plate(b.x-b.w/2,b.x+b.w/2,b.z-b.d/2,b.z+b.d/2,-9+b.h+0.03,shade(col,0.86),1.0);
-  }
-}
-
 /* ---------- fairness validator: every gap must be clearable, every row dodgeable ---------- */
 var VALID_COV={plats:0,gaps:0,bars:0,crates:0,obs:0};
 var VALID_RUN={gaps:0,bars:0,crates:0,obs:0,bad:[]};
@@ -943,6 +1003,7 @@ function resetPlayer(){
   P.lane=1;P.x=0;P.y=0;P.vy=0;P.z=0;P.dist=0;P.grounded=true;P.jumps=0;P.slide=0;P.impossible=0;
   P.alive=true;P.phase=0;P.shield=upVal('sh')>0?upVal('sh'):0;P.falling=false;P.runT=0;
   W.plats=[];W.nextZ=0;W.obstacles=[];W.coins=[];W.gems=[];W.themeIdx=0;W.themeDist=0;
+  W.themeFade=1;W.prevThemeIdx=0;
   W.statDirty=true;PARTS.length=0;
   var p0=mkPlatform(8,0,0,26);p0.len=26;p0.z1=p0.z0-26;W.plats.push(p0);
   ensureWorld(0);
@@ -1063,9 +1124,13 @@ function updatePlayer(dt){
   // theme progression
   W.themeDist+=dt;
   if(W.themeDist>26){
-    W.themeDist=0;W.themeIdx=(W.themeIdx+1)%THEMES.length;
+    W.themeDist=0;
+    W.prevThemeIdx=W.themeIdx;
+    W.themeIdx=(W.themeIdx+1)%THEMES.length;
+    W.themeFade=0;                       // sky + fog crossfade from here (THEME_FADE seconds)
     W.statDirty=true;buildStatic();sWhoosh();
   }
+  if(W.themeFade<1)W.themeFade=Math.min(1,W.themeFade+dt/THEME_FADE);
   ensureWorld(P.dist);
 }
 function hit(ob){
@@ -1390,7 +1455,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r37 · 05:55';
+var BUILD='r43 · 06:04';
 
 function loadGame(){
   try{
@@ -1613,6 +1678,12 @@ function setSeedFromClock(){
 }
 function render(){
   var th=THEMES[W.themeIdx];
+  // fog follows the same crossfade as the sky, otherwise the horizon cuts while the sky blends
+  var tf=(W.themeFade===undefined)?1:W.themeFade;
+  var pth=THEMES[(W.prevThemeIdx===undefined)?W.themeIdx:W.prevThemeIdx];
+  FOGOV.fogCol=mix3(pth.fogCol,th.fogCol,tf);
+  FOGOV.fogS=pth.fogS+(th.fogS-pth.fogS)*tf;
+  FOGOV.fogE=pth.fogE+(th.fogE-pth.fogE)*tf;
   resizeGL();
   var aspect=cv.width/Math.max(1,cv.height);
   var fov=CAM.fov+(STATE==='play'?0.03:0);
@@ -1643,7 +1714,7 @@ function render(){
   var upl=Math.sqrt(upx*upx+upy*upy+upz*upz)||1;
   camUp=[upx/upl,upy/upl,upz/upl];
 
-  gl.clearColor(th.fogCol[0]/255,th.fogCol[1]/255,th.fogCol[2]/255,1);
+  gl.clearColor(FOGOV.fogCol[0]/255,FOGOV.fogCol[1]/255,FOGOV.fogCol[2]/255,1);
   gl.clear((window.__NOCLEAR?0:gl.COLOR_BUFFER_BIT)|gl.DEPTH_BUFFER_BIT);
   drawSky(th);
   gl.useProgram(prog);
@@ -1962,6 +2033,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else boot();
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r37 · 05:55</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r43 · 06:04</div>
 </body>
 </html>
