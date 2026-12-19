@@ -1368,8 +1368,8 @@ function resetPlayer(){
   P.alive=true;P.phase=0;P.shield=upVal('sh')>0?upVal('sh'):0;P.falling=false;
   P.usedRevive=false;
   GAME_T=0;
-  W.plats=[];W.coins=[];W.gems=[];W.themeIdx=0;W.themeDist=0;W.themeSeen=false;OBS_N=0;LASTZ=999;BI=0;moneyFlashT=0;
-  W.themeFade=1;W.prevThemeIdx=0;
+  W.plats=[];W.coins=[];W.gems=[];W.themeIdx=5;W.themeDist=0;W.themeSeen=false;OBS_N=0;LASTZ=999;BI=0;moneyFlashT=0;
+  W.themeFade=1;W.prevThemeIdx=5;
   W.statDirty=true;PARTS.length=0;
   var p0=mkPlatform(8,0,0,26);p0.len=26;p0.z1=p0.z0-26;W.plats.push(p0);
   ensureWorld(0);
@@ -1880,7 +1880,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r202 · 19:18';
+var BUILD='r203 · 19:22';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -3003,6 +3003,6 @@ function charTick(dt){
 }
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="445fd533 143938">r202 · 19:18 · 445fd533</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="38ada7a4 143938">r203 · 19:22 · 38ada7a4</div>
 </body>
 </html>
