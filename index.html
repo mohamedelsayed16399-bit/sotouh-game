@@ -1297,7 +1297,7 @@ function drawPlatform(p,th){
         var lx2=pr.x+((lg%2)?1:-1)*0.44*pr.s, lz2=pr.z+((lg<2)?1:-1)*0.44*pr.s;
         box(lx2,p.y+0.17*pr.s,lz2,0.11,0.34*pr.s,0.11,shade(dc0,0.52),1.0);
       }
-      sunShadow(pr.x-0.6*pr.s,pr.x+0.6*pr.s,pr.z-0.6*pr.s,pr.z+0.6*pr.s,p.y,1.9*pr.s,0.30);
+      sunShadow(pr.x-0.6*pr.s,pr.x+0.6*pr.s,pr.z-0.6*pr.s,pr.z+0.6*pr.s,p.y,1.9*pr.s,0.22);
       cyl(pr.x,p.y+0.30*pr.s,pr.z,0.48*pr.s,1.05*pr.s,12,dc0,1.0,shade(dc0,0.80));
       cyl(pr.x,p.y+0.30*pr.s+0.30*pr.s,pr.z,0.495*pr.s,0.10*pr.s,12,shade(dc0,0.88),1.0);  // seam band
       cyl(pr.x,p.y+0.30*pr.s+0.72*pr.s,pr.z,0.495*pr.s,0.09*pr.s,12,shade(dc0,0.84),1.0);  // second seam
@@ -1307,11 +1307,11 @@ function drawPlatform(p,th){
       box(pr.x,p.y+1.75*pr.s,pr.z,0.10,0.10,0.10,shade(dc0,0.62),1.0);
       box(pr.x+0.26*pr.s,p.y+1.60*pr.s,pr.z,0.14,0.06,0.14,shade(dc0,0.60),1.0);
     }else if(pr.k===1){ // AC unit
-      sunShadow(pr.x-0.55*pr.s,pr.x+0.55*pr.s,pr.z-0.5*pr.s,pr.z+0.5*pr.s,p.y,1.0*pr.s,0.28);
+      sunShadow(pr.x-0.55*pr.s,pr.x+0.55*pr.s,pr.z-0.5*pr.s,pr.z+0.5*pr.s,p.y,1.0*pr.s,0.20);
       box(pr.x,p.y+0.42*pr.s,pr.z,1.05*pr.s,0.84*pr.s,0.95*pr.s,th.prop[0],1.0);
       box(pr.x,p.y+0.42*pr.s,pr.z+0.48*pr.s,0.8*pr.s,0.5*pr.s,0.06,[80,84,92],0.9);
     }else if(pr.k===2){ // pigeon coop
-      sunShadow(pr.x-0.68*pr.s,pr.x+0.68*pr.s,pr.z-0.6*pr.s,pr.z+0.6*pr.s,p.y,1.3*pr.s,0.28);
+      sunShadow(pr.x-0.68*pr.s,pr.x+0.68*pr.s,pr.z-0.6*pr.s,pr.z+0.6*pr.s,p.y,1.3*pr.s,0.20);
       box(pr.x,p.y+0.55*pr.s,pr.z,1.3*pr.s,1.1*pr.s,1.1*pr.s,[150,116,74],1.0);
       box(pr.x,p.y+1.16*pr.s,pr.z,1.5*pr.s,0.12,1.3*pr.s,[112,86,56],1.0);
     }else if(pr.k===4){ // half-built column: bare concrete stub with rebar sticking out of the top
@@ -2380,7 +2380,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0,LASTFRAME_T=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r295 · 00:15';
+var BUILD='r296 · 00:21';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -3908,6 +3908,6 @@ function propTick(){
 }
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="9e7a52ad 196891">r295 · 00:15 · 9e7a52ad</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="a81df074 196891">r296 · 00:21 · a81df074</div>
 </body>
 </html>
