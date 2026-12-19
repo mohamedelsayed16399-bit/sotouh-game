@@ -179,7 +179,7 @@ var VS=[
 var FS=[
 'precision mediump float;',
 'varying vec3 vCol;varying float vFog;varying float vA;uniform vec3 uFogCol;uniform float uTint;',
-'void main(){vec3 c=mix(vCol*0.0039215686,uFogCol*0.0039215686,vFog*0.92);gl_FragColor=vec4(c*uTint,vA);}'
+'void main(){vec3 c=mix(vCol*0.0039215686,uFogCol*0.0039215686,vFog*0.82);gl_FragColor=vec4(c*uTint,vA);}'
 ].join('\n');
 
 var SKY_VS=['attribute vec2 aP;varying vec2 vUv;void main(){vUv=aP*0.5+0.5;gl_Position=vec4(aP,0.999,1.0);}'].join('\n');
@@ -292,7 +292,13 @@ function cyl(cx,cy,cz,r,h,seg,col,l,topCol){
     var a0=i/seg*Math.PI*2,a1=(i+1)/seg*Math.PI*2;
     var x0=cx+Math.cos(a0)*r,z0=cz+Math.sin(a0)*r,x1=cx+Math.cos(a1)*r,z1=cz+Math.sin(a1)*r;
     quad([x0,y0,z0],[x1,y0,z1],[x1,y1,z1],[x0,y1,z0],col,l||1);
-    FLAT=1;vn=addTri(vbuf,vn,[cx,y1,cz],[x0,y1,z0],[x1,y1,z1],topCol||col,(l||1)*1.02);FLAT=0;
+    quad([x0,y1,z0],[x1,y1,z1],[x1,y0,z1],[x0,y0,z0],col,(l||1)*0.92);
+    FLAT=1;
+    vn=addTri(vbuf,vn,[cx,y1,cz],[x0,y1,z0],[x1,y1,z1],topCol||col,(l||1)*1.02);
+    vn=addTri(vbuf,vn,[cx,y1,cz],[x1,y1,z1],[x0,y1,z0],topCol||col,(l||1)*1.02);
+    vn=addTri(vbuf,vn,[cx,y0,cz],[x1,y0,z1],[x0,y0,z0],col,(l||1)*0.5);
+    vn=addTri(vbuf,vn,[cx,y0,cz],[x0,y0,z0],[x1,y0,z1],col,(l||1)*0.5);
+    FLAT=0;
   }
 }
 /* camera-facing quad */
@@ -389,30 +395,34 @@ var LANES=[-2.35,0,2.35];
 var G=36, JUMP_MIN=8.0, JUMP_MAX=12.9, DOUBLE_ADD=9.4;
 
 var THEMES=[
- {name:'مغرب',skyTop:[40,44,96],skyHor:[248,150,92],sunCol:[255,196,120],sunX:0.74,sunY:0.76,sunSize:0.065,
-  stars:0,fogCol:[226,152,110],fogS:46,fogE:150,
-  floor:[[192,170,134],[172,150,116],[204,184,150]],
-  brick:[[176,104,72],[150,86,60],[196,128,92],[140,80,58]],
-  prop:[[188,190,196],[150,152,160],[120,124,132]],
-  gapMul:1.0,dens:1.0,accent:[[236,196,60],[228,86,70],[92,150,220],[120,196,120]]},
- {name:'ليل',skyTop:[8,10,34],skyHor:[52,44,86],sunCol:[150,170,255],sunX:0.32,sunY:0.76,sunSize:0.05,
-  stars:1,fogCol:[38,36,72],fogS:40,fogE:135,
-  floor:[[120,118,132],[100,98,112],[134,132,146]],
-  brick:[[92,78,84],[74,62,70],[110,94,98],[66,56,66]],
-  prop:[[110,116,132],[86,92,108],[70,76,92]],
-  gapMul:1.05,dens:1.15,accent:[[248,204,80],[236,96,120],[96,180,240],[120,220,150]]},
- {name:'فجر',skyTop:[92,120,190],skyHor:[250,206,170],sunCol:[255,230,190],sunX:0.2,sunY:0.7,sunSize:0.07,
-  stars:0,fogCol:[236,204,182],fogS:52,fogE:165,
-  floor:[[206,192,166],[186,172,148],[218,204,178]],
-  brick:[[186,132,96],[160,112,82],[206,152,112],[150,104,76]],
-  prop:[[196,198,204],[160,164,172],[128,132,140]],
-  gapMul:0.95,dens:0.95,accent:[[244,190,80],[230,120,90],[100,170,230],[130,200,130]]},
- {name:'عجقة',skyTop:[150,120,96],skyHor:[240,196,132],sunCol:[255,214,150],sunX:0.7,sunY:0.68,sunSize:0.1,
-  stars:0,fogCol:[224,178,132],fogS:34,fogE:120,
-  floor:[[196,170,130],[176,150,112],[208,182,142]],
-  brick:[[182,118,80],[156,96,64],[204,140,100],[146,88,60]],
-  prop:[[190,186,176],[154,150,142],[124,120,114]],
-  gapMul:1.1,dens:1.25,accent:[[250,200,70],[232,92,64],[90,160,220],[140,200,110]]}
+ {name:'مغرب',
+  skyTop:[44,28,72],skyHor:[255,146,104],sunCol:[255,214,160],sunX:0.74,sunY:0.76,sunSize:0.065,stars:0,
+  fogCol:[214,160,142],fogS:98,fogE:245,
+  floor:[[142,136,128],[158,150,140],[126,120,114]],
+  wall:[[224,206,172],[214,188,104],[172,88,62],[92,162,158],[230,228,222],[150,96,74],[196,172,140]],
+  prop:[[206,74,62],[48,112,190],[58,158,92]],
+  gapMul:1.0,dens:1.0,accent:[[206,74,62],[48,112,190],[58,158,92],[230,186,52]]},
+ {name:'ليل',
+  skyTop:[8,10,32],skyHor:[58,44,84],sunCol:[168,186,255],sunX:0.3,sunY:0.78,sunSize:0.045,stars:1,
+  fogCol:[42,40,78],fogS:52,fogE:160,
+  floor:[[104,106,116],[120,120,128],[88,90,100]],
+  wall:[[150,140,130],[132,124,104],[120,84,72],[86,124,124],[150,148,144],[112,86,76],[130,116,100]],
+  prop:[[214,84,70],[58,124,200],[64,168,104]],
+  gapMul:1.05,dens:1.15,accent:[[214,84,70],[58,124,200],[64,168,104],[236,196,64]]},
+ {name:'فجر',
+  skyTop:[74,102,168],skyHor:[255,206,178],sunCol:[255,238,206],sunX:0.24,sunY:0.74,sunSize:0.06,stars:0,
+  fogCol:[230,208,198],fogS:100,fogE:250,
+  floor:[[152,148,142],[168,162,154],[136,132,126]],
+  wall:[[228,210,178],[216,192,112],[176,92,66],[96,166,162],[232,230,224],[156,100,78],[200,176,144]],
+  prop:[[206,74,62],[48,112,190],[58,158,92]],
+  gapMul:0.95,dens:0.95,accent:[[206,74,62],[48,112,190],[58,158,92],[230,186,52]]},
+ {name:'عجقة',
+  skyTop:[122,88,74],skyHor:[246,196,140],sunCol:[255,222,168],sunX:0.66,sunY:0.72,sunSize:0.08,stars:0,
+  fogCol:[224,186,152],fogS:88,fogE:215,
+  floor:[[150,140,124],[166,156,140],[132,124,110]],
+  wall:[[214,190,152],[200,176,100],[170,88,60],[88,156,152],[220,216,208],[148,94,72],[192,166,132]],
+  prop:[[212,80,64],[52,118,196],[62,164,96]],
+  gapMul:1.1,dens:1.25,accent:[[212,80,64],[52,118,196],[62,164,96],[234,190,56]]}
 ];
 
 var W={plats:[],nextZ:0,obstacles:[],coins:[],gems:[],themeIdx:0,themeDist:0,buildSeed:0,
@@ -460,7 +470,7 @@ function mkPlatform(zStart,y,dist,safeStart){
   for(var c=0;c<nc;c++){
     var lz=p.z0-rr(4,len-4),lane=Math.floor(rnd()*3);
     var cnt=Math.floor(rr(3,6));
-    for(var k=0;k<cnt;k++)W.coins.push({x:LANES[lane],y:p.y+1.0,z:lz-k*1.9,got:false,ph:rnd()*6.28});
+    for(var k=0;k<cnt;k++)W.coins.push({x:LANES[lane],y:p.y+0.95,z:lz-k*2.6,got:false,ph:rnd()*6.28});
   }
   if(rnd()<0.22)W.gems.push({x:LANES[Math.floor(rnd()*3)],y:p.y+1.5,z:p.z0-rr(5,len-5),got:false,ph:rnd()*6.28});
   // ---- decorative props ----
@@ -476,23 +486,24 @@ function mkPlatform(zStart,y,dist,safeStart){
     var bw=rr(4.5,9), bh=rr(5,22), bd=rr(5,10);
     var bx=sd*rr(12,32), bz=p.z0-rr(-12,len+18);
     var top=p.y-rr(4,13);
-    p.bld.push({x:bx,y:top-bh/2,z:bz,w:bw,h:bh,d:bd,top:top,
-      c:th.brick[Math.floor(rnd()*th.brick.length)],win:rnd()<0.8,tank:rnd()<0.55,
-      mz:rnd()<0.1,mt:rnd()*0.3});
+    var ci=Math.floor(rnd()*th.wall.length);
+    if(p.bld.length&&p.bld[p.bld.length-1].ci===ci)ci=(ci+2)%th.wall.length;
+    p.bld.push({x:bx,y:top-bh/2,z:bz,w:bw,h:bh,d:bd,top:top,ci:ci,
+      c:th.wall[ci],win:rnd()<0.85,tank:rnd()<0.55,mz:rnd()<0.1,mt:rnd()*0.3});
   }
   return p;
 }
 function mkObs(th,z,lane,dist){
   var t=rnd();
-  if(t<0.42)return {t:'ac',lane:lane,z:z,w:1.5,h:1.25,d:1.4,col:th.prop[0]};
-  if(t<0.72)return {t:'tank',lane:lane,z:z,w:1.7,h:1.95,d:1.7,col:th.prop[1]};
-  return {t:'dish',lane:lane,z:z,w:1.3,h:1.25,d:1.3,col:th.prop[2]};
+  if(t<0.42)return {t:'ac',lane:lane,z:z,w:1.5,h:1.25,d:1.4,col:[204,72,60]};
+  if(t<0.72)return {t:'tank',lane:lane,z:z,w:1.7,h:1.95,d:1.7,col:[46,112,192]};
+  return {t:'dish',lane:lane,z:z,w:1.3,h:1.25,d:1.3,col:[56,158,92]};
 }
 
 /* ---------- generation ---------- */
 function ensureWorld(dist){
   var v=speedAt(dist), th=THEMES[W.themeIdx];
-  if(!W.plats.length)W.plats.push(mkPlatform(8,0,dist,26));
+  if(!W.plats.length){var p0=mkPlatform(8,0,dist,26);p0.len=26;p0.z1=p0.z0-26;W.plats.push(p0);}
   var guard=0;
   while(W.plats[W.plats.length-1].z1>P.z-115&&guard++<40){
     var last=W.plats[W.plats.length-1];
@@ -502,8 +513,8 @@ function ensureWorld(dist){
     if(y>last.y+0.5)y=last.y+0.5;
     var climb=Math.max(0,y-last.y);
     var range=jumpRange(v,JUMP_MAX);
-    var gapMax=Math.max(1.8,range*0.50*th.gapMul*(1-climb*0.34));
-    var gap=rr(Math.min(3.4,gapMax*0.6),gapMax);
+    var gapMax=Math.max(2.2,range*0.60*th.gapMul*(1-climb*0.34));
+    var gap=rr(Math.min(3.2,gapMax*0.72),gapMax);
     W.plats.push(mkPlatform(last.z1-gap,y,dist));
     W.statDirty=true;
   }
@@ -539,12 +550,26 @@ function drawPlatform(p,th){
   // side parapets
   box(x0+0.16,p.y+0.28,(p.z0+p.z1)/2,0.32,0.56,p.len,th.floor[1],0.9);
   box(x1-0.16,p.y+0.28,(p.z0+p.z1)/2,0.32,0.56,p.len,th.floor[1],0.9);
-  // far lip with coloured panels (low so the drop stays visible)
-  var n=6,pw=(x1-x0)/n;
-  for(var i=0;i<n;i++){
-    var c=th.accent[i%4];
-    var cx=x0+pw*(i+0.5);
-    box(cx,p.y+0.17,p.z1+0.14,pw*0.98,0.34,0.26,c,1.05);
+  // far edge: low concrete parapet + a few real objects (railing / boxes / barrel / chair)
+  box(0,p.y+0.2,p.z1+0.12,x1-x0,0.4,0.24,shade(th.floor[1],1.02),1.05);
+  var edgeZ=p.z1+0.34;
+  var ek=Math.floor(rnd()*4);
+  if(ek===0){ // iron railing
+    for(var rp=0;rp<5;rp++)box(x0+0.7+rp*((x1-x0-1.4)/4),p.y+0.62,edgeZ,0.07,0.85,0.07,[96,96,104],1.0);
+    box(0,p.y+1.02,edgeZ,x1-x0-0.7,0.07,0.07,[104,104,112],1.0);
+    box(0,p.y+0.62,edgeZ,x1-x0-0.7,0.06,0.06,[104,104,112],1.0);
+  }else if(ek===1){ // stacked cartons
+    var bx0=x0+1.2;
+    box(bx0,p.y+0.28,edgeZ,1.1,0.55,0.8,[176,138,92],1.0);
+    box(bx0+0.15,p.y+0.82,edgeZ+0.05,0.95,0.5,0.7,[160,124,82],1.0);
+    box(bx0+1.3,p.y+0.24,edgeZ,0.9,0.48,0.7,[168,132,88],1.0);
+  }else if(ek===2){ // barrels
+    cyl(x0+1.4,p.y,edgeZ,0.34,0.9,10,[62,110,168],1.0,[40,80,130]);
+    cyl(x0+2.3,p.y,edgeZ,0.34,0.9,10,[186,92,54],1.0,[150,70,40]);
+  }else{ // plastic chairs + a small wall
+    box(x0+1.5,p.y+0.24,edgeZ,0.55,0.48,0.5,[210,208,200],1.0);
+    box(x0+2.3,p.y+0.24,edgeZ,0.55,0.48,0.5,[196,86,72],1.0);
+    box(x1-1.6,p.y+0.35,edgeZ,1.5,0.7,0.3,shade(th.floor[1],0.96),1.0);
   }
   drawUnderBuilding(p,th);
   // near edge lip
@@ -640,13 +665,14 @@ function drawUnderBuilding(p,th){
   var inset=0.3;
   var x0=-p.halfW+inset,x1=p.halfW-inset;
   var top=p.y-0.02,bot=-30;
-  var fc=th.brick[(p.seed>>3)%th.brick.length];
-  var fc2=shade(fc,0.84);
+  var fc=th.wall[(p.seed>>3)%th.wall.length];
+  var fc2=shade(fc,0.66);
+  fc=shade(fc,0.80);
   var zf=p.z1+inset,zb=p.z0-inset;
   wallZ(x0,x1,bot,top,zf,fc,1.0);
   wallZ(x0,x1,bot,top,zb,fc2,0.9);
-  wallX(x0,bot,top,zf,zb,shade(fc,0.78),1.0);
-  wallX(x1,bot,top,zf,zb,shade(fc,0.9),1.0);
+  wallX(x0,bot,top,zf,zb,shade(fc,0.72),1.0);
+  wallX(x1,bot,top,zf,zb,shade(fc,0.88),1.0);
   var wc=th.stars?[255,214,120]:[54,48,58];
   var cols=Math.max(2,Math.min(4,Math.floor((x1-x0)/1.9)));
   for(var r=0;r<5;r++){
@@ -692,8 +718,8 @@ function drawStreet(th){
     for(var i=0;i<14;i++)STREET.push({x:rs()*70-35,z:-rs()*150,c:rs(),rot:rs()<0.5});
   }
   var zc=Math.round(P.z/10)*10;
-  plate(-110,110,zc-170,zc+40,-30.4,shade(th.brick[1],0.3),1.0);
-  plate(-110,110,zc-170,zc+40,-30.1,shade(th.brick[1],0.22),1.0);
+  plate(-110,110,zc-170,zc+40,-30.4,shade(th.floor[1],0.26),1.0);
+  plate(-110,110,zc-170,zc+40,-30.1,shade(th.floor[1],0.2),1.0);
   for(var k=0;k<STREET.length;k++){
     var c=STREET[k];
     var cz=zc-20-Math.abs(c.z%150);
@@ -709,7 +735,7 @@ function drawSkyline(th){
   }
   for(var k=0;k<SKYLINE.length;k++){
     var b=SKYLINE[k];
-    box(b.x,-9+b.h/2,b.z,b.w,b.h,b.d,mix3(th.brick[1],th.fogCol,0.55),1.0);
+    box(b.x,-9+b.h/2,b.z,b.w,b.h,b.d,mix3(th.wall[3],th.fogCol,0.35),1.0);
   }
 }
 
@@ -755,7 +781,7 @@ function resetPlayer(){
   P.alive=true;P.phase=0;P.shield=upVal('sh')>0?upVal('sh'):0;P.falling=false;P.runT=0;
   W.plats=[];W.nextZ=0;W.obstacles=[];W.coins=[];W.gems=[];W.themeIdx=0;W.themeDist=0;
   W.statDirty=true;PARTS.length=0;
-  W.plats.push(mkPlatform(8,0,0,26));
+  var p0=mkPlatform(8,0,0,26);p0.len=26;p0.z1=p0.z0-26;W.plats.push(p0);
   ensureWorld(0);
   buildStatic();
   CAM.x=P.x;CAM.y=P.y+4;CAM.z=8;CAM.shake=0;
@@ -935,51 +961,58 @@ function rbox(px,py,pz,sx,sy,sz,ax,az,col,drop){
   quad(c[0],c[4],c[5],c[1],col,0.95,true);
 }
 
-var SKIN=[228,180,140],HOOD=[238,126,40],HOOD2=[204,98,28],JEANS=[52,84,148],SHOE=[36,34,44],HAIR=[38,30,32];
+var SKIN=[232,186,148],SKIN2=[206,158,120],HOOD=[236,122,38],HOOD2=[198,92,24],JEANS=[48,80,146],SHOE=[32,30,40],HAIR=[36,28,30];
 function drawPlayer(){
   var sliding=P.slide>0;
   var ph=P.phase;
   var sw=P.grounded?Math.sin(ph):0;
   var sw2=P.grounded?Math.sin(ph+Math.PI):0;
-  var bob=P.grounded?Math.abs(Math.sin(ph))*0.045:0;
+  var bob=P.grounded?Math.abs(Math.sin(ph))*0.04:0;
   var baseY=P.y+bob, x=P.x, z=P.z;
-  var lean=sliding?0.95:(P.grounded?0.05:0.14);
   if(sliding){
-    rbox(x,baseY+0.55,z+0.06,0.58,0.5,0.4,1.2,0,HOOD);
-    rbox(x,baseY+0.78,z+0.55,0.38,0.36,0.36,1.2,0,SKIN);
-    rbox(x,baseY+0.9,z+0.5,0.42,0.14,0.4,1.2,0,HAIR);
-    rbox(x-0.16,baseY+0.42,z+0.44,0.15,0.36,0.15,1.85,0,JEANS);
-    rbox(x+0.16,baseY+0.42,z+0.44,0.15,0.36,0.15,1.85,0,JEANS);
-    rbox(x,baseY+0.12,z+0.2,0.5,0.14,0.28,0,0,JEANS);
+    rbox(x,baseY+0.52,z-0.06,0.56,0.48,0.38,1.2,0,HOOD);
+    rbox(x,baseY+0.72,z-0.52,0.34,0.34,0.34,1.2,0,SKIN);
+    rbox(x,baseY+0.84,z-0.48,0.38,0.14,0.38,1.2,0,HAIR);
+    rbox(x-0.15,baseY+0.4,z-0.4,0.15,0.34,0.15,1.85,0,JEANS);
+    rbox(x+0.15,baseY+0.4,z-0.4,0.15,0.34,0.15,1.85,0,JEANS);
+    rbox(x,baseY+0.11,z-0.18,0.48,0.13,0.26,0,0,JEANS);
     return;
   }
-  // legs
-  var hipY=baseY+0.66;
-  rbox(x-0.15,hipY,z,0.2,0.58,0.22,sw*0.95+lean,0,JEANS);
-  rbox(x+0.15,hipY,z,0.2,0.58,0.22,sw2*0.95+lean,0,JEANS);
-  rbox(x-0.15,hipY-0.56,z+Math.sin(sw*0.95)*0.34,0.21,0.12,0.32,0,0,SHOE);
-  rbox(x+0.15,hipY-0.56,z+Math.sin(sw2*0.95)*0.34,0.21,0.12,0.32,0,0,SHOE);
-  // torso + hoodie
-  rbox(x,baseY+1.26,z,0.62,0.66,0.38,lean,0,HOOD);
-  rbox(x,baseY+1.5,z-0.03,0.44,0.16,0.34,lean,0,HOOD2);
-  rbox(x,baseY+1.12,z-0.22,0.36,0.34,0.14,lean,0,HOOD2);   // hood on the back
-  rbox(x,baseY+1.5,z-0.06,0.34,0.1,0.3,lean,0,HOOD2);     // collar
-  // shoulders + arms (arms hang from the shoulder, swing with the run)
-  var armY=baseY+1.28;
-  rbox(x-0.29,armY+0.03,z,0.2,0.16,0.34,lean,0,HOOD);
-  rbox(x+0.29,armY+0.03,z,0.2,0.16,0.34,lean,0,HOOD);
-  var aL=-sw*0.95+lean,aR=-sw2*0.95+lean;
-  rbox(x-0.31,armY,z,0.16,0.44,0.17,aL,0.09,HOOD2);
-  rbox(x+0.31,armY,z,0.16,0.44,0.17,aR,-0.09,HOOD2);
-  rbox(x-0.32,armY-0.42,z+Math.sin(aL)*0.2,0.14,0.14,0.15,aL,0,SKIN);
-  rbox(x+0.32,armY-0.42,z+Math.sin(aR)*0.2,0.14,0.14,0.15,aR,0,SKIN);
-  // head: skin, hair cap, hair back, eyes
-  rbox(x,baseY+1.74,z,0.42,0.42,0.4,lean,0,SKIN);
-  rbox(x,baseY+1.9,z-0.01,0.46,0.14,0.44,lean,0,HAIR);
-  rbox(x,baseY+1.8,z-0.2,0.44,0.3,0.08,lean,0,HAIR);
-  rbox(x-0.1,baseY+1.78,z+0.19,0.07,0.07,0.03,lean,0,[28,24,28]);
-  rbox(x+0.1,baseY+1.78,z+0.19,0.07,0.07,0.03,lean,0,[28,24,28]);
-  rbox(x,baseY+1.7,z+0.21,0.07,0.09,0.05,lean,0,[206,158,120]);
+  var hipY=baseY+0.62;
+  // ---- legs (pivot at hip, foot swings toward -z = forward) ----
+  var lA=sw*0.9, lB=sw2*0.9;
+  rbox(x-0.15,hipY,z,0.21,0.56,0.23,lA,0,JEANS);
+  rbox(x+0.15,hipY,z,0.21,0.56,0.23,lB,0,JEANS);
+  rbox(x-0.15,hipY-0.56*Math.cos(lA),z-0.56*Math.sin(lA)-0.05,0.22,0.13,0.34,lA,0,SHOE);
+  rbox(x+0.15,hipY-0.56*Math.cos(lB),z-0.56*Math.sin(lB)-0.05,0.22,0.13,0.34,lB,0,SHOE);
+  // ---- torso + hood + shoulders ----
+  rbox(x,baseY+1.16,z,0.56,0.62,0.36,0,0,HOOD);
+  rbox(x,baseY+1.30,z+0.10,0.44,0.30,0.20,0,0,HOOD2);            // hood hanging on the back
+  rbox(x,baseY+1.50,z,0.68,0.16,0.36,0,0,HOOD2);                 // shoulders
+  // ---- arms: shoulder -> upper arm -> elbow -> forearm -> hand ----
+  function arm(side,ang){
+    var sx0=x+side*0.35, sy0=baseY+1.44;
+    var ua=0.34, fa=0.26, hd=0.16;
+    var dy=-Math.cos(ang), dz=-Math.sin(ang);
+    rbox(sx0,sy0,z,0.18,ua,0.19,ang,0,HOOD2);
+    var ey=sy0+dy*ua*0.80, ez=z+dz*ua*0.80;
+    rbox(sx0,ey,ez,0.16,fa,0.17,ang*1.15,0,SKIN2);
+    var wy=ey+dy*fa*0.9, wz=ez+dz*fa*0.9;
+    rbox(sx0,wy,wz,0.17,hd,0.18,ang*1.15,0,SKIN);
+  }
+  arm(-1,-sw*0.7);
+  arm( 1,-sw2*0.7);
+  // ---- neck + head (face toward -z) ----
+  rbox(x,baseY+1.58,z,0.15,0.12,0.15,0,0,SKIN2);
+  rbox(x,baseY+1.66,z,0.36,0.38,0.34,0,0,SKIN);
+  rbox(x,baseY+1.84,z+0.02,0.40,0.14,0.38,0,0,HAIR);
+  rbox(x,baseY+1.74,z-0.17,0.38,0.24,0.06,0,0,HAIR);
+  rbox(x,baseY+1.72,z+0.15,0.38,0.26,0.05,0,0,HAIR);
+  rbox(x-0.19,baseY+1.70,z+0.02,0.04,0.12,0.14,0,0,SKIN2);
+  rbox(x+0.19,baseY+1.70,z+0.02,0.04,0.12,0.14,0,0,SKIN2);
+  rbox(x-0.09,baseY+1.70,z-0.17,0.06,0.07,0.03,0,0,[26,22,26]);
+  rbox(x+0.09,baseY+1.70,z-0.17,0.06,0.07,0.03,0,0,[26,22,26]);
+  rbox(x,baseY+1.63,z-0.18,0.07,0.06,0.04,0,0,SKIN2);
 }
 
 function drawShadow(){
@@ -1016,6 +1049,11 @@ function drawParts(){
 }
 
 function updateCamera(dt){
+  if(window.__CLOSE){
+    var k2=Math.min(1,dt*8);
+    CAM.x+=(P.x*0.9-CAM.x)*k2;CAM.y+=((P.y+2.3)-CAM.y)*k2;CAM.z=P.z+6.2;
+    return;
+  }
   var tx=P.x*0.4, ty=P.y+7.2, tz=P.z+12.2;
   var k=Math.min(1,dt*6.5);
   CAM.x+=(tx-CAM.x)*k;CAM.y+=(ty-CAM.y)*Math.min(1,dt*4.2);CAM.z=tz;
@@ -1339,6 +1377,8 @@ function render(){
   var sx=(Math.random()-0.5)*shake,sy=(Math.random()-0.5)*shake;
   var ex=CAM.x+sx,ey=CAM.y+sy,ez=CAM.z;
   var tx=P.x*0.24,ty=P.y+0.2,tz=P.z-11.0;
+  if(window.__CLOSE){tx=P.x*0.9;ty=P.y+1.05;tz=P.z-1.6;}
+  if(window.__CAM){var C=window.__CAM;ex=C[0];ey=C[1];ez=C[2];tx=C[3];ty=C[4];tz=C[5];}
   lookAt(view,ex,ey,ez,tx,ty,tz,0,1,0);
   camPos=[ex,ey,ez];
   mul4(mvp,proj,view);
@@ -1381,16 +1421,18 @@ function loop(ts){
   // fps
   FPS.n++;FPS.t+=dt;FPS.sum+=dt;if(dt<FPS.min&&FPS.n>10)FPS.min=dt;
   if(STATE==='play'){
-    if(window.__AUTO)aiStep(dt);
-    updatePlayer(dt);
-    updateParts(dt);
-    updateCamera(dt);
-    P.phase+=dt*(P.grounded?11.5:5);
-    syncHUD();
-    if(moneyFlashT>0)moneyFlashT-=dt;
-    if(comboT>0){comboT-=dt;if(comboT<=0)el('combo').classList.remove('on');}
-    if(hintT>0){hintT-=dt;if(hintT<=0)el('hint').classList.remove('on');}
-    if(P.dist>SAVE.best)SAVE.best=P.dist;
+    if(!window.__FREEZE){
+      if(window.__AUTO)aiStep(dt);
+      updatePlayer(dt);
+      updateParts(dt);
+      updateCamera(dt);
+      P.phase+=dt*(P.grounded?11.5:5);
+      syncHUD();
+      if(moneyFlashT>0)moneyFlashT-=dt;
+      if(comboT>0){comboT-=dt;if(comboT<=0)el('combo').classList.remove('on');}
+      if(hintT>0){hintT-=dt;if(hintT<=0)el('hint').classList.remove('on');}
+      if(P.dist>SAVE.best)SAVE.best=P.dist;
+    }
   }else{
     P.phase+=dt*2.2;
     updateCamera(dt);
@@ -1515,9 +1557,10 @@ function decideAI(v){
   if(cur&&P.grounded){
     var toEnd=P.z-cur.z1;
     var nx=nextPlatAhead(cur);
-    if(nx&&toEnd>0&&toEnd<0.42*R){
+    if(nx&&toEnd>0){
       var gap=cur.z1-nx.z0,dy=nx.y-cur.y;
-      return {t:'jump',p:clamp(pickJumpPower(toEnd,gap,dy,v),0.4,1)};
+      var need=toEnd+gap;
+      if(need<=0.82*R&&need>0.5)return {t:'jump',p:clamp(pickJumpPower(toEnd,gap,dy,v),0.4,1)};
     }
   }
   // 4) low obstacle -> jump over
