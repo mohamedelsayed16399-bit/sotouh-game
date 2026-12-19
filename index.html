@@ -640,7 +640,13 @@ function drawSky(th){
   ensureSkyBake(th);
   var f=(W.themeFade===undefined)?1:W.themeFade;
   var pth=THEMES[(W.prevThemeIdx===undefined)?W.themeIdx:W.prevThemeIdx];
-  gl.disable(gl.DEPTH_TEST);
+  // The sky is drawn AFTER the world now, with the depth test on. Every pixel a roof already
+  // covers is depth-rejected, so the full-screen sky pass only shades the sky that is actually
+  // visible. Before, it painted the whole screen first and every building painted over it again:
+  // pure overdraw, and on a phone GPU overdraw is the most expensive thing in the frame.
+  gl.enable(gl.DEPTH_TEST);
+  gl.depthFunc(gl.LEQUAL);
+  gl.depthMask(false);
   gl.useProgram(progSkyTex);
   gl.bindBuffer(gl.ARRAY_BUFFER,skyBuf);
   gl.enableVertexAttribArray(skyTexU.aP);
@@ -672,6 +678,8 @@ function drawSky(th){
   gl.drawArrays(gl.TRIANGLES,0,6);
   FRAME_STATS.calls++;FRAME_STATS.verts+=6;
   gl.activeTexture(gl.TEXTURE0);
+  gl.depthMask(true);          // the sky pass must not leave the depth writes off for the next frame
+  gl.depthFunc(gl.LESS);
   gl.enable(gl.DEPTH_TEST);
 }
 // ---- CC0 textures (AmbientCG: Concrete034, PaintedPlaster017, Asphalt012) ----
@@ -2339,7 +2347,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0,LASTFRAME_T=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r272 · 23:00';
+var BUILD='r275 · 23:18';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -2792,7 +2800,6 @@ function render(){
 
   gl.clearColor(FOGOV.fogCol[0]/255,FOGOV.fogCol[1]/255,FOGOV.fogCol[2]/255,1);
   gl.clear((window.__NOCLEAR?0:gl.COLOR_BUFFER_BIT)|gl.DEPTH_BUFFER_BIT);
-  drawSky(th);
   if(W.statDirty){buildStatic();W.statDirty=false;STATIC_DIRTY=true;}
   if(THREE_ON&&T3.ready){
     // The world stays on the renderer that owns it; Three draws ONLY the rigged character, on its
@@ -2817,6 +2824,7 @@ function render(){
   drawParts();
   drawBatch(vbuf2,vn2,g2buf,mvp,camPos,th);
   }
+  drawSky(th);                 // last, depth-tested: only the sky that is actually visible is shaded
   if(window.TEX&&TEX.on&&STATE==='play'){
     if(LASTFRAME_T)texAutoLite(performance.now()-LASTFRAME_T);
     LASTFRAME_T=performance.now();
@@ -3511,8 +3519,8 @@ function charMarkFallback(why){
     d.id='charmark';
     d.title='character model failed: '+why;
     d.textContent='\u26a0';
-    d.style.cssText='position:fixed;right:6px;top:6px;z-index:60;width:12px;height:12px;border-radius:6px;'+
-      'background:rgba(200,60,50,.85);color:#fff;font:10px/12px monospace;text-align:center;pointer-events:none';
+    d.style.cssText='position:fixed;right:6px;top:6px;z-index:60;width:16px;height:16px;border-radius:8px;'+
+      'background:rgba(200,60,50,.85);color:#fff;font:12px/16px monospace;text-align:center;pointer-events:none';
     document.body.appendChild(d);
   }catch(e){}
 }
@@ -3829,6 +3837,6 @@ function propTick(){
 }
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="ed890cc3 191735">r272 · 23:00 · ed890cc3</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="1a620c04 192376">r275 · 23:18 · 1a620c04</div>
 </body>
 </html>
