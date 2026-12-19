@@ -690,8 +690,9 @@ function drawUnderBuilding(p,th){
       if(wx4>x1-0.45)continue;
       // window frame + sill so the face reads as a real facade
       quad([wx4-0.46,wy4-0.06,zz4],[wx4+0.46,wy4-0.06,zz4],[wx4+0.46,wy4+1.30,zz4],[wx4-0.46,wy4+1.30,zz4],shade(fc,1.22),1.0);
-      quad([wx4-0.36,wy4,zz4+0.02],[wx4+0.36,wy4,zz4+0.02],[wx4+0.36,wy4+1.2,zz4+0.02],[wx4-0.36,wy4+1.2,zz4+0.02],wc2,1.0);
       box(wx4,wy4-0.10,zz4+0.10,0.95,0.10,0.20,shade(fc,1.12),1.0);
+      quad([wx4-0.36,wy4,zz4+0.02],[wx4+0.36,wy4,zz4+0.02],[wx4+0.36,wy4+1.2,zz4+0.02],[wx4-0.36,wy4+1.2,zz4+0.02],wc2,1.0);
+
       if(!th.stars&&((c4+r4)%2===0))box(wx4,wy4-0.34,zz4+0.30,0.9,0.42,0.46,[172,174,170],1.0);
     }
     // balcony slab band
@@ -954,7 +955,7 @@ function die(reason){
   CAM.shake=1.1;CAM.shakeT=0.5;sDie();
   CAM.deathX=P.x*0.24;
   CAM.deathY=(CAM.goodY!==undefined)?CAM.goodY:Math.max(CAM.y,P.y+6.4);
-  CAM.deathZ=(CAM.goodZ!==undefined)?CAM.goodZ:P.z+12.2;
+  CAM.deathZ=(CAM.goodZ!==undefined)?CAM.goodZ:P.z+10.4;
   spark(P.x,P.y+0.9,P.z,[255,140,80],18);
   onDeath();
 }
@@ -1017,7 +1018,7 @@ function drawPlayer(){
   var hipY=baseY+0.62;
   var air=!P.grounded;
   // ---- legs (pivot at hip, foot swings toward -z = forward) ----
-  var lA=air?-0.62:sw*0.9, lB=air?0.78:sw2*0.9;
+  var lA=sw*0.9, lB=sw2*0.9;
   rbox(x-0.15,hipY,z,0.21,0.56,0.23,lA,0,JEANS);
   rbox(x+0.15,hipY,z,0.21,0.56,0.23,lB,0,JEANS);
   rbox(x-0.15,hipY-0.56*Math.cos(lA),z-0.56*Math.sin(lA)-0.05,0.22,0.13,0.34,lA,0,SHOE);
@@ -1037,7 +1038,8 @@ function drawPlayer(){
     var wy=ey+dy*fa*0.9, wz=ez+dz*fa*0.9;
     rbox(sx0,wy,wz,0.17,hd,0.18,ang*1.15,0,SKIN);
   }
-  if(air){arm(-1,2.25);arm(1,2.05);}else{arm(-1,-sw*0.7);arm( 1,-sw2*0.7);}
+  arm(-1,-sw*0.7);
+  arm( 1,-sw2*0.7);
   // ---- neck + head (face toward -z) ----
   rbox(x,baseY+1.58,z,0.15,0.12,0.15,0,0,SKIN2);
   rbox(x,baseY+1.66,z,0.36,0.38,0.34,0,0,SKIN);
