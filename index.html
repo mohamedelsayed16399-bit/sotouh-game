@@ -672,7 +672,7 @@ function drawUnderBuilding(p,th){
   var x0=-p.halfW+inset,x1=p.halfW-inset;
   var top=p.y-0.02,bot=-30;
   var fc=th.wall[(p.seed>>3)%th.wall.length];
-  var fc2=shade(fc,0.66);
+  var fc2=shade(fc,0.87);
   fc=shade(fc,0.80);
   var zf=p.z1+inset,zb=p.z0-inset;
   wallZ(x0,x1,bot,top,zf,fc,1.0);
@@ -688,8 +688,11 @@ function drawUnderBuilding(p,th){
       var span4=(x1-x0-1.1);
       var wx4=x0+0.55+(ncols>1?c4*span4/(ncols-1):span4/2);
       if(wx4>x1-0.45)continue;
-      quad([wx4-0.38,wy4,zz4],[wx4+0.38,wy4,zz4],[wx4+0.38,wy4+1.2,zz4],[wx4-0.38,wy4+1.2,zz4],wc2,1.0);
-      if(r4%2===0&&!th.stars)box(wx4,wy4-0.16,zz4+0.28,1.0,0.12,0.5,shade(fc,1.05),1.0);
+      // window frame + sill so the face reads as a real facade
+      quad([wx4-0.46,wy4-0.06,zz4],[wx4+0.46,wy4-0.06,zz4],[wx4+0.46,wy4+1.30,zz4],[wx4-0.46,wy4+1.30,zz4],shade(fc,1.22),1.0);
+      quad([wx4-0.36,wy4,zz4+0.02],[wx4+0.36,wy4,zz4+0.02],[wx4+0.36,wy4+1.2,zz4+0.02],[wx4-0.36,wy4+1.2,zz4+0.02],wc2,1.0);
+      box(wx4,wy4-0.10,zz4+0.10,0.95,0.10,0.20,shade(fc,1.12),1.0);
+      if(!th.stars&&((c4+r4)%2===0))box(wx4,wy4-0.34,zz4+0.30,0.9,0.42,0.46,[172,174,170],1.0);
     }
     // balcony slab band
     quad([x0,wy4-0.34,zz4],[x1,wy4-0.34,zz4],[x1,wy4-0.16,zz4],[x0,wy4-0.16,zz4],shade(fc,1.07),1.0);
@@ -865,14 +868,14 @@ function updatePlayer(dt){
   if(P.grounded){
     if(groundY===null||Math.abs(P.y-groundY)>0.6){
       P.grounded=false;P.vy=Math.min(P.vy,0);
-    }else{P.y=groundY;CAM.goodY=P.y+7.2;CAM.goodZ=P.z+12.2;}
+    }else{P.y=groundY;CAM.goodY=P.y+6.2;CAM.goodZ=P.z+10.4;}
   }
   if(!P.grounded){
     P.vy-=G*dt;
     P.y+=P.vy*dt;
     var p2=platformAt(P.x,P.z);
     if(p2&&P.vy<=0&&P.y<=p2.y+0.02&&P.y>p2.y-0.9){
-      P.y=p2.y;P.grounded=true;P.jumps=0;P.vy=0;CAM.goodY=P.y+7.2;CAM.goodZ=P.z+12.2;
+      P.y=p2.y;P.grounded=true;P.jumps=0;P.vy=0;CAM.goodY=P.y+6.2;CAM.goodZ=P.z+10.4;
       if(P.wantSlide){P.slide=0.8;P.wantSlide=false;}
       CAM.shake=Math.min(1,0.35+0.5*Math.min(1,P.vy*-0.05+0.2));CAM.shakeT=0.18;
       sLand();dust(P.x,P.y,P.z,6);
@@ -1012,8 +1015,9 @@ function drawPlayer(){
     return;
   }
   var hipY=baseY+0.62;
+  var air=!P.grounded;
   // ---- legs (pivot at hip, foot swings toward -z = forward) ----
-  var lA=sw*0.9, lB=sw2*0.9;
+  var lA=air?-0.62:sw*0.9, lB=air?0.78:sw2*0.9;
   rbox(x-0.15,hipY,z,0.21,0.56,0.23,lA,0,JEANS);
   rbox(x+0.15,hipY,z,0.21,0.56,0.23,lB,0,JEANS);
   rbox(x-0.15,hipY-0.56*Math.cos(lA),z-0.56*Math.sin(lA)-0.05,0.22,0.13,0.34,lA,0,SHOE);
@@ -1033,8 +1037,7 @@ function drawPlayer(){
     var wy=ey+dy*fa*0.9, wz=ez+dz*fa*0.9;
     rbox(sx0,wy,wz,0.17,hd,0.18,ang*1.15,0,SKIN);
   }
-  arm(-1,-sw*0.7);
-  arm( 1,-sw2*0.7);
+  if(air){arm(-1,2.25);arm(1,2.05);}else{arm(-1,-sw*0.7);arm( 1,-sw2*0.7);}
   // ---- neck + head (face toward -z) ----
   rbox(x,baseY+1.58,z,0.15,0.12,0.15,0,0,SKIN2);
   rbox(x,baseY+1.66,z,0.36,0.38,0.34,0,0,SKIN);
@@ -1093,7 +1096,7 @@ function updateCamera(dt){
     if(CAM.shake>0)CAM.shake=Math.max(0,CAM.shake-dt*3.2);
     return;
   }
-  var tx=P.x*0.4, ty=P.y+7.2, tz=P.z+12.2;
+  var tx=P.x*0.4, ty=P.y+6.2, tz=P.z+10.4;
   if(CAM.goodY!==undefined&&P.y<CAM.goodY-6){ty=CAM.goodY-1.0;CAM.y+=(CAM.goodY-CAM.y)*Math.min(1,dt*8);}
   var k=Math.min(1,dt*6.5);
   CAM.x+=(tx-CAM.x)*k;CAM.y+=(ty-CAM.y)*Math.min(1,dt*4.2);CAM.z=tz;
