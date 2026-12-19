@@ -158,6 +158,13 @@ function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a
 var RNG=mulberry32(20261219);
 function rnd(){return RNG();}
 function rr(a,b){return a+(b-a)*RNG();}
+// the visual stream: camera shake and anything else that runs every frame draws from here,
+// never from RNG. A renderer that eats the world stream makes the same seed give two different
+// worlds in a browser and one world in a headless harness that never renders.
+var VRNG=mulberry32(0x51ed270b);
+function vrnd(){return VRNG();}
+// game clock: advanced by dt in the loop, so a frame depends on game state and not on wall time
+var GAME_T=0;
 function ri(a,b){return Math.floor(rr(a,b+1));}
 function clamp(v,a,b){return v<a?a:(v>b?b:v);}
 function lerp(a,b,t){return a+(b-a)*t;}
@@ -511,7 +518,7 @@ function drawSky(th){
   gl.uniform1f(skyTexU.uAspect,cv.width/Math.max(1,cv.height));
   // stars belong to a theme, so they fade with it rather than popping in under the old sky
   gl.uniform1f(skyTexU.uStars,f*(th.stars||0)+(1-f)*(pth.stars||0));
-  gl.uniform1f(skyTexU.uTime,performance.now()/1000);
+  gl.uniform1f(skyTexU.uTime,GAME_T);
   gl.drawArrays(gl.TRIANGLES,0,6);
   gl.activeTexture(gl.TEXTURE0);
   gl.enable(gl.DEPTH_TEST);
@@ -1002,6 +1009,7 @@ function speedMul(){return 1+0.055*upVal('spd');}
 function resetPlayer(){
   P.lane=1;P.x=0;P.y=0;P.vy=0;P.z=0;P.dist=0;P.grounded=true;P.jumps=0;P.slide=0;P.impossible=0;
   P.alive=true;P.phase=0;P.shield=upVal('sh')>0?upVal('sh'):0;P.falling=false;P.runT=0;
+  GAME_T=0;
   W.plats=[];W.nextZ=0;W.obstacles=[];W.coins=[];W.gems=[];W.themeIdx=0;W.themeDist=0;
   W.themeFade=1;W.prevThemeIdx=0;
   W.statDirty=true;PARTS.length=0;
@@ -1455,7 +1463,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r43 · 06:04';
+var BUILD='r44 · 06:21';
 
 function loadGame(){
   try{
@@ -1689,7 +1697,7 @@ function render(){
   var fov=CAM.fov+(STATE==='play'?0.03:0);
   perspective(proj,fov,aspect,0.1,240);
   var shake=CAM.shake*0.28;
-  var sx=(Math.random()-0.5)*shake,sy=(Math.random()-0.5)*shake;
+  var sx=(vrnd()-0.5)*shake,sy=(vrnd()-0.5)*shake;
   var ex=CAM.x+sx,ey=CAM.y+sy,ez=CAM.z;
   var tx=P.x*0.24+0.9,ty=P.y+1.2,tz=P.z-11.0;
   if(window.__CLOSE){tx=P.x*0.9;ty=P.y+1.05;tz=P.z-1.6;}
@@ -1723,7 +1731,7 @@ function render(){
   resetDyn();
   drawShadow();
   drawPlayer();
-  drawCoins(performance.now()/1000);
+  drawCoins(GAME_T);
   drawParts();
   drawBatch(vbuf2,vn2,g2buf,mvp,camPos,th);
 }
@@ -1763,6 +1771,7 @@ function loop(ts){
   var dt=raw;
   if(dt>0.05)dt=0.05;
   if(dt<=0)dt=0.016;
+  GAME_T+=dt;                                  // the clock the renderer reads (never performance.now)
   // fps counts REAL frame time: a clamped dt can never report slower than 20fps
   FPS.n++;FPS.t+=raw;FPS.sum+=raw;if(raw<FPS.min&&FPS.n>10)FPS.min=raw;
   perfTick(raw);
@@ -2033,6 +2042,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else boot();
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r43 · 06:04</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r44 · 06:21</div>
 </body>
 </html>
