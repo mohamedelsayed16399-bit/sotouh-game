@@ -980,18 +980,26 @@ function drawPlatform(p,th){
     plate(rx2,rx2+rw2,rz2,rz2+0.001+0.001,p.y+0.001,[90,84,76],1.0); // keep the batch honest: no zero-area quad
     box(rx2+rw2/2,p.y+phh-rl2/2,rz2,rw2,rl2,0.02,[92,86,78],1.0,true);
   }
-  // brick cap on every third roof: courses, a real overhang, and tone that varies along it
+  // brick cap: courses and a real overhang, but brick that has been up there for decades is
+  // sun-bleached and dusty, so it sits close to the parapet's own tone. It runs on ONE side only,
+  // in two or three stretches with gaps, never as a continuous symmetrical stripe down both edges.
   if((p.bi%3)===2){
-    var cs2=Math.max(3,Math.round(p.len/0.9));
-    for(var c2=0;c2<cs2;c2++){
-      var cz4=p.z0-(c2+0.5)*(p.len/cs2);
-      var ct2=0.88+((h32(p.bi*313+c2*7)%100)/100)*0.24;
-      var ccol=shade([146,80,58],ct2);
-      box(x0+0.16,p.y+phh+0.09,cz4,0.42,0.18,(p.len/cs2)-0.03,ccol,0.94);   // 0.42 wide over a 0.32 wall: a real overhang
-      box(x1-0.16,p.y+phh+0.09,cz4,0.42,0.18,(p.len/cs2)-0.03,ccol,0.94);
+    var bside=(p.bi&4)?1:-1;
+    var bxp=bside>0?x1-0.16:x0+0.16;
+    var runs=2+(p.bi%2);
+    for(var rn=0;rn<runs;rn++){
+      var rh3=h32(p.bi*719+rn*41);
+      var rstart=p.z1+((rh3%1000)/1000)*(p.len*0.35);
+      var rlen2=(p.len*0.16)+(((rh3>>>10)%1000)/1000)*(p.len*0.26);
+      var cs2=Math.max(2,Math.round(rlen2/0.9));
+      for(var c2=0;c2<cs2;c2++){
+        var cz4=rstart+(c2+0.5)*(rlen2/cs2);
+        var ct2=0.82+((h32(p.bi*313+c2*7+rn*23)%100)/100)*0.44;   // +-22%: no two adjacent pieces match
+        var ccol=shade(mix3([146,80,58],pcw,0.55),ct2);
+        box(bxp,p.y+phh+0.09,cz4,0.42,0.18,(rlen2/cs2)-0.03,ccol,0.94);   // 0.42 wide over a 0.32 wall: a real overhang
+      }
+      box(bxp,p.y+phh+0.19,rstart+rlen2/2,0.46,0.04,rlen2,shade(mix3([120,66,48],pcw,0.55),0.94),1.0);
     }
-    box(x0+0.16,p.y+phh+0.19,(p.z0+p.z1)/2,0.46,0.04,p.len,[120,66,48],1.0);  // mortar course on top
-    box(x1-0.16,p.y+phh+0.19,(p.z0+p.z1)/2,0.46,0.04,p.len,[120,66,48],1.0);
   }
   // far edge: low concrete parapet + a few real objects (railing / boxes / barrel / chair)
   box(0,p.y+0.2,p.z1+0.12,x1-x0,0.4,0.24,shade(th.floor[1],1.02),1.05);
@@ -1981,7 +1989,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r210 · 19:38';
+var BUILD='r211 · 19:43';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -3035,7 +3043,7 @@ function charLoad(){
   if(CHAR.loadTried||!window.THREE||!THREE.GLTFLoader)return;
   CHAR.loadTried=true;
   var L=new THREE.GLTFLoader();
-  L.load('male_casual.glb',function(g){
+  L.load('models/male_casual.glb',function(g){
     try{charAttach(g);}catch(e){console.warn('character attach failed',e);}
   },undefined,function(e){console.warn('character load failed',e);});
 }
@@ -3105,6 +3113,6 @@ function charTick(dt){
 }
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="d1968f16 150329">r210 · 19:38 · d1968f16</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="2ebc22b2 150746">r211 · 19:43 · 2ebc22b2</div>
 </body>
 </html>
