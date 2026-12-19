@@ -1218,9 +1218,9 @@ function drawCity(th){
           var litC=th.stars?((h32(ci*131+wr*17+wcC*7+side*3)%10)<4):false;
           var wcol=litC?[255,206,120]:shade(col,0.60);
           var q=[[fx,wyC,wzC-0.42],[fx,wyC,wzC+0.42],[fx,wyC+1.1,wzC+0.42],[fx,wyC+1.1,wzC-0.42]];
-          quadS(q,wcol,1.0,false);quadS(q,wcol,1.0,true);          // both windings: a culled window is a blank wall
+          quadS(q,wcol,1.0,false);                                  // far blocks: one winding, the inner face is the one seen
           var q2=[[fx,wyC+1.1,wzC-0.46],[fx,wyC+1.1,wzC+0.46],[fx,wyC+1.2,wzC+0.46],[fx,wyC+1.2,wzC-0.46]];
-          quadS(q2,shade(col,0.78),1.0,false);quadS(q2,shade(col,0.78),1.0,true);
+          quadS(q2,shade(col,0.78),1.0,false);
         }
         if((h32(ci*17+wr*5+side)%4)===0){                             // balcony band on some floors
           var qb=[[fx,wyC-0.16,wzC-0.9],[fx,wyC-0.16,wzC+0.9],[fx-side*0.5,wyC-0.16,wzC+0.9],[fx-side*0.5,wyC-0.16,wzC-0.9]];
@@ -1828,7 +1828,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r185 · 17:01';
+var BUILD='r186 · 17:05';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -2742,6 +2742,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else boot();
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="3be39658 131414">r185 · 17:01 · 3be39658</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="41c07708 131389">r186 · 17:05 · 41c07708</div>
 </body>
 </html>
