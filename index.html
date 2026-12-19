@@ -709,14 +709,14 @@ function drawUnderBuilding(p,th){
   for(var sb=0;sb<4;sb++){
     var sy1=top-0.05-sb*1.15, sy0=sy1-1.15;
     if(sy0<bot)break;
-    var dc=shade(fc,0.20+0.19*sb);
+    var dc=shade(fc,0.64-0.10*sb);        // a dark version of the same wall material, never a black fill
     quad([x0,sy0,zs],[x1,sy0,zs],[x1,sy1,zs],[x0,sy1,zs],dc,1.0);
   }
   // near face (what the player's camera sees under the roof): windows, balcony slabs, AC boxes
   var wc2=th.stars?[255,214,120]:[54,48,58];
   var ncols=Math.max(3,Math.min(5,Math.floor((x1-x0)/1.7)));
-  for(var r4=0;r4<7;r4++){
-    var wy4=top-2.1-r4*3.15;
+  for(var r4=0;r4<8;r4++){
+    var wy4=top-1.55-r4*2.75;
     if(wy4<bot+2.4)break;
     var zz4=zb+0.05;
     for(var c4=0;c4<ncols;c4++){
