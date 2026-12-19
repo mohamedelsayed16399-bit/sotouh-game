@@ -808,8 +808,20 @@ var SH_AZ=Math.PI*0.86, SH_LEN=0.62;
 function sunShadow(x0,x1,z0,z1,y,h,alpha){
   var ox=h*SH_LEN*Math.cos(SH_AZ), oz=h*SH_LEN*Math.sin(SH_AZ);
   var a=alpha===undefined?0.26:alpha;
-  quad([x0,y+0.006,Math.max(z0,z1)],[x1,y+0.006,Math.max(z0,z1)],
-       [x1+ox,y+0.006,Math.min(z0,z1)+oz],[x0+ox,y+0.006,Math.min(z0,z1)+oz],[16,14,22],1.0,false,a);
+  // SOFT, NOT A HOLE. One quad at 0.26 over bright concrete reads as a black shape cut out of the
+  // roof. Four nested quads, each a fraction of the alpha, make the edge fade to nothing over about
+  // 40 cm and drop the core to roughly a quarter of what it was. Colour is a warm grey, not black:
+  // a shadow on sunlit concrete is darker concrete, not an absence of light.
+  var cx=(x0+x1)/2+ox*0.5, cz=(z0+z1)/2+oz*0.5;
+  var COL=[38,33,42];
+  for(var li=0;li<4;li++){
+    var k=1-li*0.13;                       // 1.00, 0.87, 0.74, 0.61 of the footprint
+    var sx0=cx+(x0-cx)*k, sx1=cx+(x1-cx)*k;
+    var sz0=cz+(Math.max(z0,z1)-cz)*k, sz1=cz+(Math.min(z0,z1)+oz-cz)*k;
+    var off=ox*(1-k);
+    quad([sx0,y+0.006+li*0.0015,sz0],[sx1,y+0.006+li*0.0015,sz0],
+         [sx1+off,y+0.006+li*0.0015,sz1],[sx0+off,y+0.006+li*0.0015,sz1],COL,1.0,false,a*0.30);
+  }
 }
 /* ---------- one platform ---------- */
 var BI=0;                              // running building index: neighbours must alternate roof value
@@ -2021,9 +2033,16 @@ function drawShadow(){
   var off=r*0.55;                          // start at his feet, extend away
   var cx=P.x+dx*off, cz=P.z+dz*off;
   var y=gy+0.028;
-  gdisc(cx,y,      cz,r*1.55,r*0.80,[16,10,22],a*0.30,20,ang);   // soft outer falloff
-  gdisc(cx,y+0.006,cz,r*1.16,r*0.58,[16,10,22],a*0.55,20,ang);   // mid
-  gdisc(cx,y+0.012,cz,r*0.72,r*0.36,[16,10,22],a,20,ang);        // core: sharpest when low
+  // a figure's shadow is not an ellipse: two overlapping discs along the shadow axis, one for the
+  // body and one for the head, with the whole thing built from faint layers so the edge dies out
+  // instead of ending on a hard line. Six thin layers replace three heavy ones.
+  var SHC=[40,34,44];
+  for(var li=0;li<5;li++){
+    var k=1-li*0.15;
+    var aa=a*0.22;
+    gdisc(cx,y+0.004+li*0.0015,cz,r*1.42*k,r*0.78*k,SHC,aa,22,ang);          // body
+    gdisc(cx-dx*r*0.95,y+0.004+li*0.0015,cz-dz*r*0.95,r*0.52*k,r*0.44*k,SHC,aa,16,ang); // head end
+  }
 }
 function drawCoins(t){
   for(var i=0;i<W.coins.length;i++){
@@ -2213,7 +2232,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0,LASTFRAME_T=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r250 · 22:00';
+var BUILD='r251 · 22:04';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -3573,6 +3592,6 @@ function charTick(dt){
 }
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="6af11223 177081">r250 · 22:00 · 6af11223</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="c334d118 178084">r251 · 22:04 · c334d118</div>
 </body>
 </html>
