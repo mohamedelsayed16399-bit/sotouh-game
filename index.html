@@ -42,6 +42,9 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
   border:2px solid rgba(255,222,150,.65);display:flex;align-items:center;justify-content:center;
   color:#fff3d0;font-weight:800;font-size:14px;letter-spacing:.5px;box-shadow:0 6px 22px rgba(0,0,0,.35),inset 0 0 22px rgba(255,200,90,.25)}
 #btnJump.act{transform:scale(.94);background:radial-gradient(circle at 35% 30%,rgba(255,240,190,.75),rgba(255,190,90,.45) 60%,rgba(255,150,40,.25))}
+#spring{position:absolute;left:58px;bottom:128px;width:12px;height:96px;pointer-events:none;opacity:0;transition:opacity .12s}
+#spring i{position:absolute;left:0;bottom:0;width:12px;height:0;border-radius:6px;background:linear-gradient(180deg,#ffd76a,#ff9a3c 55%,#e8562f);box-shadow:0 0 8px rgba(255,180,80,.55)}
+#spring.on{opacity:1}
 #btnSlide{position:absolute;bottom:26px;right:18px;width:76px;height:76px;border-radius:50%;pointer-events:auto;
   background:radial-gradient(circle at 35% 30%,rgba(150,230,255,.35),rgba(90,170,255,.16) 60%,rgba(60,120,220,.1));
   border:2px solid rgba(170,225,255,.5);display:flex;align-items:center;justify-content:center;color:#dff4ff;font-weight:800;font-size:13px}
@@ -104,6 +107,7 @@ h1{font-size:44px;font-weight:900;color:#ffe9a8;letter-spacing:2px;
       <div id="combo"></div>
     </div>
     <div id="ctrls">
+      <div id="spring"><i></i></div>
       <div id="btnJump">نطة</div>
       <div id="btnSlide">تزحلق</div>
       <div class="hint" id="hint"></div>
@@ -1386,7 +1390,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r36 · 05:51';
+var BUILD='r37 · 05:55';
 
 function loadGame(){
   try{
@@ -1512,15 +1516,25 @@ function toMenu(){
 var T={active:false,x0:0,y0:0,x:0,y:0,t0:0,used:false,power:0};
 function bindInput(){
   var wrap=el('wrap');
+  var spEl=document.getElementById('spring'),spBar=spEl?spEl.firstChild:null;
+  function springShow(p){
+    if(!spEl)return;
+    if(p<=0){spEl.classList.remove('on');if(spBar)spBar.style.height='0px';return;}
+    spEl.classList.add('on');if(spBar)spBar.style.height=Math.round(10+86*p)+'px';
+  }
   function down(x,y){
     audioResume();
     T.active=true;T.x0=x;T.y0=y;T.x=x;T.y=y;T.t0=performance.now();T.used=false;
+    springShow(0);
   }
   function move(x,y){
     if(!T.active)return;
     T.x=x;T.y=y;
     if(STATE!=='play'||T.used)return;
     var dx=x-T.x0,dy=y-T.y0;
+    // on-screen spring: show the power the release will actually use
+    if(dy<-10&&Math.abs(dy)>Math.abs(dx))springShow(clamp((Math.abs(dy)-16)/150,0.35,1));
+    else springShow(0);
     if(Math.abs(dy)>Math.abs(dx)){
       if(dy<-26){ // swipe up
         T.used=true;doJump(clamp((Math.abs(dy)-16)/150,0.35,1));
@@ -1531,7 +1545,7 @@ function bindInput(){
     }
   }
   function up(){
-    if(!T.active)return;T.active=false;
+    if(!T.active)return;T.active=false;springShow(0);
     if(STATE!=='play'||T.used)return;
     var dx=T.x-T.x0,dy=T.y-T.y0,dt=(performance.now()-T.t0)/1000;
     if(Math.abs(dy)<14&&Math.abs(dx)<14&&dt<0.3){doJump(0.72);return;}
@@ -1948,6 +1962,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else boot();
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r36 · 05:51</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r37 · 05:55</div>
 </body>
 </html>
