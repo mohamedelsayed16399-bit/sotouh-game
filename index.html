@@ -599,8 +599,8 @@ function ensureWorld(dist){
     W.statDirty=true;
   }
   while(W.plats.length>3&&W.plats[0].z1>P.z+2){W.plats.shift();W.statDirty=true;}
-  W.coins=W.coins.filter(function(c){return !c.got&&c.z>P.z-25;});
-  W.gems=W.gems.filter(function(c){return !c.got&&c.z>P.z-25;});
+  W.coins=W.coins.filter(function(c){return !c.got&&c.z>P.z-200&&c.z<P.z+15;});
+  W.gems=W.gems.filter(function(g){return !g.got&&g.z>P.z-200&&g.z<P.z+15;});
 }
 
 /* ---------- static geometry ---------- */
@@ -1358,7 +1358,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r25 · 05:09';
+var BUILD='r27 · 05:36';
 
 function loadGame(){
   try{
@@ -1917,6 +1917,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else boot();
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r25 · 05:09</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r27 · 05:36</div>
 </body>
 </html>
