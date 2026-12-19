@@ -1165,8 +1165,13 @@ function drawPlatform(p,th){
     var npn=6+(h32(B.ci*59+Math.round(B.z))%3);   // six to eight: three read as a bare roof at this angle
     for(var nb=0;nb<npn;nb++){
       var hn=h32(B.ci*977+nb*131+Math.round(B.z*7));
-      var nkx=B.x+((B.x>0?-1:1)*(((hn%1000)/1000)*0.55+0.10))*B.w*0.5;   // toward the run, not the far edge
-      var nkz=B.z-((((hn>>>10)%1000)/1000)-0.5)*B.d*0.80;
+      // clustered along the edge that faces the run, in twos and threes with gaps: people put things
+      // where they are out of the way, and an even scatter leaves a roof reading as bare concrete
+      var cl=Math.floor(nb/3);                                  // cluster number
+      var cj=nb%3;                                              // position inside the cluster
+      var toward=(B.x>0?-1:1);
+      var nkx=B.x+toward*(B.w*0.5-0.55-((hn%100)/100)*0.5);
+      var nkz=B.z+((cl-1)*B.d*0.30)+((cj-1)*0.62)+((((hn>>>10)%100)/100)-0.5)*0.30;
       var nk=(hn>>>20)%5;
       var nsc=0.72+(((hn>>>4)%100)/100)*0.5;
       if(nk===0){                                            // water drum
@@ -2026,7 +2031,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r215 · 19:54';
+var BUILD='r216 · 19:58';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -2968,14 +2973,27 @@ function threeLoad(){
 
 function threeInit(){
   if(T3.ready||!window.THREE)return;
-  var R=new THREE.WebGLRenderer({canvas:cv,context:gl,antialias:true});
-  R.setPixelRatio(1);                       // resizeGL() already applied the dpr to the canvas
+  // ---- its OWN canvas and its OWN context ----
+  // Sharing the game's context meant Three inherited another renderer's state, and a skinned mesh
+  // drew nothing (1282 on WebGL1, silence on WebGL2). A second canvas over the game canvas with its
+  // own context ends that class of problem: the character is drawn on top, so nothing is lost.
+  var c2=document.getElementById('gl2');
+  if(!c2){
+    c2=document.createElement('canvas');
+    c2.id='gl2';
+    c2.style.cssText='position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:3;';
+    cv.parentNode.appendChild(c2);
+  }
+  c2.width=cv.width;c2.height=cv.height;
+  var R=new THREE.WebGLRenderer({canvas:c2,antialias:true,alpha:true});
+  R.setPixelRatio(1);
   R.setSize(cv.width,cv.height,false);
-  T3.w=cv.width;T3.h=cv.height;
-  R.autoClear=false;
+  R.setClearColor(0x000000,0);
+  T3.w=cv.width;T3.h=cv.height;T3.c2=c2;
+  R.autoClear=true;
   // the vertex colours are already display values: no extra gamma on the way out
   if('outputColorSpace' in R)R.outputColorSpace=THREE.LinearSRGBColorSpace;
-  else if('outputEncoding' in R)R.outputEncoding=THREE.LinearEncoding;                        // the old sky pass owns the colour buffer
+  else if('outputEncoding' in R)R.outputEncoding=THREE.LinearEncoding;
   R.shadowMap.enabled=true;
   R.shadowMap.type=THREE.PCFSoftShadowMap;
 
@@ -2998,9 +3016,9 @@ function threeInit(){
 
   var mat=new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true,side:THREE.DoubleSide});
   var sm=new THREE.Mesh(new THREE.BufferGeometry(),mat);
-  sm.frustumCulled=false;sm.castShadow=true;sm.receiveShadow=true;sc.add(sm);
+  sm.frustumCulled=false;sm.castShadow=true;sm.receiveShadow=true;sm.visible=false;sc.add(sm);
   var dm=new THREE.Mesh(new THREE.BufferGeometry(),mat);
-  dm.frustumCulled=false;dm.castShadow=true;dm.receiveShadow=true;sc.add(dm);
+  dm.frustumCulled=false;dm.castShadow=true;dm.receiveShadow=true;dm.visible=false;sc.add(dm);
 
   T3.ready=true;T3.ren=R;T3.scene=sc;T3.cam=cam;T3.smesh=sm;T3.dmesh=dm;T3.light=sun;T3.fog=sc.fog;
   // the rigged character rides on the same local repo: loader, then model
@@ -3042,10 +3060,12 @@ function t3set(mesh,arr,count,fresh){
 function threeRender(ex,ey,ez,tx,ty,tz){
   if(!T3.ready)return false;
   var R=T3.ren,cam=T3.cam;
-  // domElement IS the canvas, so compare against the size we last handed Three
-  if(T3.w!==cv.width||T3.h!==cv.height){T3.w=cv.width;T3.h=cv.height;R.setSize(T3.w,T3.h,false);}
-  if(STATIC_DIRTY){t3set(T3.smesh,vbuf,vn,true);STATIC_DIRTY=false;}
-  t3set(T3.dmesh,vbuf2,vn2,false);
+  // domElement IS the overlay canvas, so compare against the size we last handed Three
+  if(T3.w!==cv.width||T3.h!==cv.height){
+    T3.w=cv.width;T3.h=cv.height;
+    T3.c2.width=T3.w;T3.c2.height=T3.h;
+    R.setSize(T3.w,T3.h,false);
+  }
   cam.fov=CAM.fov;cam.aspect=cv.width/Math.max(1,cv.height);cam.updateProjectionMatrix();
   cam.position.set(ex,ey,ez);cam.up.set(0,1,0);cam.lookAt(tx,ty,tz);
   var f=T3.fog;
@@ -3063,10 +3083,7 @@ function threeRender(ex,ey,ez,tx,ty,tz){
   var dt=CHAR.last?Math.min(0.05,(now-CHAR.last)/1000):0.016;
   CHAR.last=now;
   charTick(dt);
-  gl.clear(gl.DEPTH_BUFFER_BIT);
-  if(R.resetState)R.resetState();
-  R.render(T3.scene,cam);
-  FRAME_STATS.calls+=2;FRAME_STATS.verts+=vn+vn2;
+  R.render(T3.scene,cam);          // own context: no inherited state, no clearing the game's buffer
   return true;
 }
 
@@ -3150,6 +3167,6 @@ function charTick(dt){
 }
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="25096e18 153471">r215 · 19:54 · 25096e18</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="fce208fb 154350">r216 · 19:58 · fce208fb</div>
 </body>
 </html>
