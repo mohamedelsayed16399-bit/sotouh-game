@@ -1,0 +1,29 @@
+<!doctype html><html><head><meta charset="utf-8"><title>model test</title>
+<style>html,body{margin:0;height:100%;background:#3b6ea5;overflow:hidden}#cv{display:block;width:100%;height:100%}#st{position:fixed;left:8px;top:8px;font:14px monospace;color:#fff;background:#000a;padding:4px 8px;z-index:9}</style>
+</head><body><canvas id="cv"></canvas><div id="st">loading…</div>
+<script src="three.min.js"></script>
+<script src="GLTFLoader.js"></script>
+<script>
+var st=document.getElementById('st');
+var cv=document.getElementById('cv');
+var R=new THREE.WebGLRenderer({canvas:cv,antialias:true});
+R.setPixelRatio(1);
+R.setSize(window.innerWidth,window.innerHeight,false);
+var sc=new THREE.Scene();
+sc.background=new THREE.Color(0x3b6ea5);
+sc.add(new THREE.AmbientLight(0xffffff,1.4));
+var d=new THREE.DirectionalLight(0xffffff,1.4);d.position.set(3,6,4);sc.add(d);
+var cam=new THREE.PerspectiveCamera(50,window.innerWidth/window.innerHeight,0.1,100);
+cam.position.set(0,1.5,4.2);cam.lookAt(0,1.0,0);
+new THREE.GLTFLoader().load('male_casual.glb',function(g){
+  var m=g.scene;
+  var bb=new THREE.Box3().setFromObject(m);
+  var h=Math.max(0.001,bb.max.y-bb.min.y);
+  m.scale.setScalar(2.0/h);
+  m.position.y=-bb.min.y*(2.0/h);
+  sc.add(m);
+  R.render(sc,cam);
+  var n=0;m.traverse(function(o){if(o.isMesh||o.isSkinnedMesh)n++;});
+  st.textContent='loaded: meshes='+n+' anims='+g.animations.length+' h='+h.toFixed(2)+' err='+R.getContext().getError();
+},undefined,function(e){st.textContent='LOAD ERROR '+e;});
+</script></body></html>
