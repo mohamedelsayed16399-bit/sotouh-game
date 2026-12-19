@@ -434,17 +434,21 @@ function mkPlatform(zStart,y,dist,safeStart){
          accent:th.accent[Math.floor(rnd()*th.accent.length)]};
   // ---- obstacles ----
   var safe=safeStart||11.5;             // clear landing zone at the start of every roof
-  var nRow=Math.floor(rr(1.0,2.0)*th.dens);
+  var nRow=Math.max(1,Math.min(3,Math.floor((len-safe-9)/8)));
+  var prevFree=-1,prevZ=999;
   for(var i=0;i<nRow;i++){
-    var z=p.z0-safe-i*(Math.max(len-safe-4,4))/Math.max(nRow,1)-rr(0,2.0);
+    var z=p.z0-safe-i*Math.max(7.5,(len-safe-9)/Math.max(nRow,1))-rr(0,1.2);
     if(z<p.z1+7.0)continue;
+    if(prevZ-z<6.5)continue;
     var r=rnd();
     if(r<0.13&&z>p.z1+9.5){ // overhead bar spanning all lanes -> slide
       p.obs.push({t:'bar',lane:-1,z:z,w:9.0,h:0.9,yb:1.15,yt:2.1,col:th.accent[Math.floor(rnd()*4)]});
     }else if(r<0.34&&z>p.z1+7.5){ // full-width low crate -> jump
       p.obs.push({t:'crate',lane:-1,z:z,w:6.2,h:0.85,d:1.1,col:[150,104,66]});
-    }else if(r<0.62){ // two lanes blocked
+    }else if(r<0.62){ // two lanes blocked, one always free
       var free=Math.floor(rnd()*3);
+      if(free===prevFree&&prevZ-z<11)free=(free+1)%3;
+      prevFree=free;prevZ=z;
       for(var L=0;L<3;L++){ if(L===free)continue;
         p.obs.push(mkObs(th,z,L,dist)); }
     }else{ // single lane
@@ -498,8 +502,8 @@ function ensureWorld(dist){
     if(y>last.y+0.5)y=last.y+0.5;
     var climb=Math.max(0,y-last.y);
     var range=jumpRange(v,JUMP_MAX);
-    var gapMax=Math.max(3.4,range*0.54*th.gapMul*(1-climb*0.34));
-    var gap=rr(3.4,gapMax);
+    var gapMax=Math.max(1.8,range*0.50*th.gapMul*(1-climb*0.34));
+    var gap=rr(Math.min(3.4,gapMax*0.6),gapMax);
     W.plats.push(mkPlatform(last.z1-gap,y,dist));
     W.statDirty=true;
   }
