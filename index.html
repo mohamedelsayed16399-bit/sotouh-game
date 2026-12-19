@@ -192,9 +192,9 @@ var SKY_FS=[
 'vec3 hor=uHor*0.0039215686;vec3 top=uTop*0.0039215686;vec3 sun=uSunC*0.0039215686;',
 'vec3 c=mix(hor,top,pow(clamp(vUv.y,0.0,1.0),0.85));',
 'float d=length(vec2((vUv.x-uSunP.x)*uAspect,vUv.y-uSunP.y));',
-'float g=exp(-d*d*5.0/max(uSunS,0.001))*0.42;',
+'float g=exp(-d*d*5.0/max(uSunS,0.001))*0.28;',
 'c+=sun*g;',
-'c+=sun*smoothstep(uSunS*0.9,uSunS*0.55,d)*0.75;',
+'c+=sun*smoothstep(uSunS*0.9,uSunS*0.55,d)*0.55;',
 'if(uStars>0.5){vec2 gq=floor(vUv*vec2(150.0,190.0));float h=hash(gq);',
 'float tw=0.55+0.45*sin(uTime*2.0+h*40.0);',
 'c+=vec3(step(0.9935,h)*tw*clamp(1.0-vUv.y*0.4,0.0,1.0));}',
@@ -396,28 +396,28 @@ var G=36, JUMP_MIN=8.0, JUMP_MAX=12.9, DOUBLE_ADD=9.4;
 
 var THEMES=[
  {name:'مغرب',
-  skyTop:[44,28,72],skyHor:[255,146,104],sunCol:[255,214,160],sunX:0.74,sunY:0.76,sunSize:0.065,stars:0,
+  skyTop:[44,28,72],skyHor:[255,146,104],sunCol:[255,150,72],sunX:0.74,sunY:0.76,sunSize:0.045,stars:0,
   fogCol:[214,160,142],fogS:98,fogE:245,
   floor:[[138,133,128],[160,154,148],[126,120,114]],
   wall:[[224,206,172],[214,188,104],[172,88,62],[92,162,158],[230,228,222],[150,96,74],[196,172,140]],
   prop:[[206,74,62],[48,112,190],[58,158,92]],
   gapMul:1.0,dens:1.0,accent:[[206,74,62],[48,112,190],[58,158,92],[230,186,52]]},
  {name:'ليل',
-  skyTop:[8,10,32],skyHor:[58,44,84],sunCol:[168,186,255],sunX:0.3,sunY:0.78,sunSize:0.045,stars:1,
+  skyTop:[8,10,32],skyHor:[58,44,84],sunCol:[176,186,255],sunX:0.3,sunY:0.78,sunSize:0.030,stars:1,
   fogCol:[42,40,78],fogS:52,fogE:160,
   floor:[[112,114,120],[128,128,136],[88,90,100]],
   wall:[[150,140,130],[132,124,104],[120,84,72],[86,124,124],[150,148,144],[112,86,76],[130,116,100]],
   prop:[[214,84,70],[58,124,200],[64,168,104]],
   gapMul:1.05,dens:1.15,accent:[[214,84,70],[58,124,200],[64,168,104],[236,196,64]]},
  {name:'فجر',
-  skyTop:[74,102,168],skyHor:[255,206,178],sunCol:[255,238,206],sunX:0.24,sunY:0.74,sunSize:0.06,stars:0,
+  skyTop:[74,102,168],skyHor:[255,206,178],sunCol:[255,196,120],sunX:0.24,sunY:0.74,sunSize:0.040,stars:0,
   fogCol:[230,208,198],fogS:100,fogE:250,
   floor:[[152,148,144],[170,164,158],[136,132,126]],
   wall:[[228,210,178],[216,192,112],[176,92,66],[96,166,162],[232,230,224],[156,100,78],[200,176,144]],
   prop:[[206,74,62],[48,112,190],[58,158,92]],
   gapMul:0.95,dens:0.95,accent:[[206,74,62],[48,112,190],[58,158,92],[230,186,52]]},
  {name:'عجقة',
-  skyTop:[122,88,74],skyHor:[246,196,140],sunCol:[255,222,168],sunX:0.66,sunY:0.72,sunSize:0.08,stars:0,
+  skyTop:[122,88,74],skyHor:[246,196,140],sunCol:[255,168,92],sunX:0.66,sunY:0.72,sunSize:0.050,stars:0,
   fogCol:[224,186,152],fogS:88,fogE:215,
   floor:[[146,141,134],[164,158,150],[132,124,110]],
   wall:[[214,190,152],[200,176,100],[170,88,60],[88,156,152],[220,216,208],[148,94,72],[192,166,132]],
@@ -755,13 +755,17 @@ var SKYLINE=null;
 function drawSkyline(th){
   if(!SKYLINE){
     SKYLINE=[];var rs=mulberry32(77123);
-    for(var i=0;i<34;i++){var sx=rs()*180-90;
-      if(Math.abs(sx)<34)sx=(sx<0?-1:1)*(34+rs()*40);
-      SKYLINE.push({x:sx,z:-128-rs()*70,w:7+rs()*10,h:7+rs()*15,d:7+rs()*7});}
+    for(var i=0;i<46;i++){var sx=rs()*220-110;
+      if(Math.abs(sx)<42)sx=(sx<0?-1:1)*(42+rs()*52);
+      SKYLINE.push({x:sx,z:-138-rs()*112,w:8+rs()*12,h:8+rs()*26,d:8+rs()*9,
+                    c:Math.floor(rs()*7),tone:0.82+rs()*0.26});}
   }
   for(var k=0;k<SKYLINE.length;k++){
     var b=SKYLINE[k];
-    box(b.x,-9+b.h/2,b.z,b.w,b.h,b.d,mix3(th.wall[3],th.fogCol,0.35),1.0);
+    var base=th.wall[b.c%th.wall.length];
+    var col=mix3(shade(base,b.tone),th.fogCol,0.30);
+    box(b.x,-9+b.h/2,b.z,b.w,b.h,b.d,col,1.0);
+    plate(b.x-b.w/2,b.x+b.w/2,b.z-b.d/2,b.z+b.d/2,-9+b.h+0.03,shade(col,0.86),1.0);
   }
 }
 
@@ -1090,7 +1094,7 @@ function updateCamera(dt){
     return;
   }
   var tx=P.x*0.4, ty=P.y+7.2, tz=P.z+12.2;
-  if(CAM.goodY!==undefined&&P.y<CAM.goodY-10){ty=CAM.goodY-1.5;}
+  if(CAM.goodY!==undefined&&P.y<CAM.goodY-6){ty=CAM.goodY-1.0;CAM.y+=(CAM.goodY-CAM.y)*Math.min(1,dt*8);}
   var k=Math.min(1,dt*6.5);
   CAM.x+=(tx-CAM.x)*k;CAM.y+=(ty-CAM.y)*Math.min(1,dt*4.2);CAM.z=tz;
   if(CAM.shake>0){CAM.shake=Math.max(0,CAM.shake-dt*3.2);}
@@ -1414,8 +1418,8 @@ function render(){
   var ex=CAM.x+sx,ey=CAM.y+sy,ez=CAM.z;
   var tx=P.x*0.24,ty=P.y+0.2,tz=P.z-11.0;
   if(window.__CLOSE){tx=P.x*0.9;ty=P.y+1.05;tz=P.z-1.6;}
-  if(!P.alive&&CAM.deathY!==undefined){tx=CAM.deathX||0;ty=CAM.deathY-9;tz=CAM.deathZ-24;}
-  else if(CAM.goodY!==undefined&&P.y<CAM.goodY-10){ty=CAM.goodY-6.0;}
+  if(!P.alive&&CAM.deathY!==undefined){tx=CAM.deathX||0;ty=P.y+1.4;tz=P.z-3.0;}
+  else if(CAM.goodY!==undefined&&P.y<CAM.goodY-6){ty=P.y+1.6;tz=P.z-3.0;}
   if(window.__CAM){var C=window.__CAM;ex=C[0];ey=C[1];ez=C[2];tx=C[3];ty=C[4];tz=C[5];}
   lookAt(view,ex,ey,ez,tx,ty,tz,0,1,0);
   camPos=[ex,ey,ez];
