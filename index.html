@@ -1650,7 +1650,12 @@ var MEL=[0,2,3,4,3,2,1,0,0,3,4,6,4,3,2,1];
 var MEL_B=[7,6,4,5,7,6,4,2,7,6,4,5,7,4,2,4];   // an octave up and wider: a second line, not a variation
 function schedMusic(){
   if(!AUD.ctx||!AUD.on)return;
-  var spb=0.135; // 8th at ~222bpm feel / energetic
+  // the tempo follows the run: a fixed beat under a runner that keeps speeding up goes flat.
+  // 0.135s per 8th at the start, 0.118s at top speed (about 14% faster), never a jump.
+  var sp=0;
+  try{sp=(speedAt(P.dist)*speedMul()-9.6)/(22.5-9.6);}catch(e){sp=0;}
+  sp=sp<0?0:(sp>1?1:sp);
+  var spb=0.135-0.017*sp;
   while(AUD.next<AUD.ctx.currentTime+0.2){
     var t=AUD.next,s=AUD.step%16,bar=Math.floor(AUD.step/16)%4;
     if(s%4===0)kick(t);
@@ -1675,7 +1680,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r140 · 14:38';
+var BUILD='r141 · 14:42';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -2558,6 +2563,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else boot();
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:12px/1.2 monospace;color:rgba(255,255,255,.62);pointer-events:none;z-index:50">r140 · 14:38</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:12px/1.2 monospace;color:rgba(255,255,255,.62);pointer-events:none;z-index:50">r141 · 14:42</div>
 </body>
 </html>
