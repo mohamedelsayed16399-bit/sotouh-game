@@ -20,7 +20,8 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .pill .ico{display:inline-block;width:15px;height:15px;position:relative}
 .coin{border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff2b0,#f5c33c 55%,#c98b12);
   box-shadow:inset 0 0 0 1.5px rgba(120,72,0,.55),0 1px 3px rgba(0,0,0,.4)}
-.coin:after{content:"";position:absolute;inset:4px;border-radius:50%;border:1.5px solid rgba(140,90,10,.55)}
+.pill .coin:after{content:"";position:absolute;inset:4px;border-radius:50%;border:1.5px solid rgba(140,90,10,.55)}
+.coin.sm:after{content:"";position:absolute;inset:2px;border-radius:50%;border:1px solid rgba(120,72,0,.45)}
 .gem{background:linear-gradient(160deg,#d8fbff,#57c8f0 45%,#1f7fbe);transform:rotate(45deg) scale(.86);
   border-radius:3px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.5),0 1px 3px rgba(0,0,0,.4)}
 #hMoney{top:12px;right:10px;font-size:17px}
@@ -72,7 +73,14 @@ h1{font-size:44px;font-weight:900;color:#ffe9a8;letter-spacing:2px;
 #shop .list{width:100%;max-width:340px;display:flex;flex-direction:column;gap:9px;max-height:52vh;overflow-y:auto;padding:2px}
 .card{display:flex;align-items:center;gap:11px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.13);
   border-radius:14px;padding:10px 12px}
-.card .em{font-size:22px;width:30px;text-align:center}
+.card .em{width:26px;height:26px;flex:0 0 26px;display:block}
+.ic{width:24px;height:24px;display:block}
+.ic-spd{background:#ffd76a;clip-path:polygon(58% 0,18% 56%,44% 56%,38% 100%,84% 40%,54% 40%)}
+.ic-dj{background:#9be89b;clip-path:polygon(50% 0,100% 54%,68% 54%,68% 100%,32% 100%,32% 54%,0 54%)}
+.ic-mag{background:#ff8fb0;border-radius:50% 50% 12% 12%/62% 62% 12% 12%}
+.ic-sh{background:#9fd8ff;clip-path:polygon(50% 0,100% 16%,100% 56%,50% 100%,0 56%,0 16%)}
+.coin.sm{position:relative;width:12px;height:12px;border-radius:50%;display:inline-block;vertical-align:-1px;margin-left:4px;
+  background:radial-gradient(circle at 35% 30%,#fff2b0,#f5c33c 55%,#c98b12);box-shadow:inset 0 0 0 1px rgba(120,72,0,.5)}
 .card .tx{flex:1;text-align:right}
 .card .tx b{display:block;color:#fff;font-size:14px}
 .card .tx small{color:#b6a9d6;font-size:11px;line-height:1.4;display:block}
@@ -117,7 +125,7 @@ h1{font-size:44px;font-weight:900;color:#ffe9a8;letter-spacing:2px;
     </div>
 
     <div class="screen hide" id="shop">
-      <div class="top"><span>فلوسك: <span id="sMoney">0</span> 💰</span><span>جواهر: <span id="sGem">0</span> 💎</span></div>
+      <div class="top"><span>فلوسك: <span id="sMoney">0</span></span><span>جواهر: <span id="sGem">0</span></span></div>
       <div class="title2">الترقيات</div>
       <div class="list" id="shopList"></div>
       <button class="btn ghost" id="btnBack">رجوع</button>
@@ -278,12 +286,12 @@ function wallX(x,y0,y1,z0,z1,col,l,dyn){
 }
 /* prism / cylinder */
 function cyl(cx,cy,cz,r,h,seg,col,l,topCol){
-  seg=seg||8;var y0=cy,y1=cy+h;
+  seg=seg||10;var y0=cy,y1=cy+h;
   for(var i=0;i<seg;i++){
     var a0=i/seg*Math.PI*2,a1=(i+1)/seg*Math.PI*2;
     var x0=cx+Math.cos(a0)*r,z0=cz+Math.sin(a0)*r,x1=cx+Math.cos(a1)*r,z1=cz+Math.sin(a1)*r;
     quad([x0,y0,z0],[x1,y0,z1],[x1,y1,z1],[x0,y1,z0],col,l||1);
-    quad([cx,y1,cz],[x0,y1,z0],[x1,y1,z1],[cx,y1,cz],topCol||col,(l||1)*1.1);
+    FLAT=1;vn=addTri(vbuf,vn,[cx,y1,cz],[x0,y1,z0],[x1,y1,z1],topCol||col,(l||1)*1.02);FLAT=0;
   }
 }
 /* camera-facing quad */
@@ -539,8 +547,9 @@ function drawPlatform(p,th){
   for(var q=0;q<p.props.length;q++){
     var pr=p.props[q];
     if(pr.k===0){ // water tank
-      cyl(pr.x,p.y,p.z,0.62*pr.s,1.15*pr.s,8,th.prop[0],1.0);
-      box(pr.x,p.y+1.15*pr.s,pr.z,0.2,0.5,0.2,th.prop[2],0.9);
+      box(pr.x,p.y+0.18*pr.s,pr.z,1.0*pr.s,0.36*pr.s,1.0*pr.s,shade(th.prop[2],0.9),1.0);
+      cyl(pr.x,p.y+0.34*pr.s,pr.z,0.56*pr.s,1.25*pr.s,12,th.prop[0],1.0,shade(th.prop[2],1.05));
+      box(pr.x,p.y+1.6*pr.s,pr.z,0.16,0.22,0.16,th.prop[2],0.9);
     }else if(pr.k===1){ // AC unit
       box(pr.x,p.y+0.42*pr.s,pr.z,1.05*pr.s,0.84*pr.s,0.95*pr.s,th.prop[0],1.0);
       box(pr.x,p.y+0.42*pr.s,pr.z+0.48*pr.s,0.8*pr.s,0.5*pr.s,0.06,[80,84,92],0.9);
@@ -1073,10 +1082,10 @@ function syncHUD(){
 
 /* ---------- shop ---------- */
 var UPG=[
- {k:'spd',em:'⚡',n:'سرعة أكبر',d:'جريك يبقى أسرع (تعدي مسافة أكبر في نفس الوقت)',prices:[60,150,320]},
- {k:'dj',em:'🦘',n:'قفزة مزدوجة',d:'نطة تانية في الهوا',prices:[120]},
- {k:'mag',em:'🧲',n:'مغناطيس فلوس',d:'يلمّ الفلوس من بعيد',prices:[80,200,420]},
- {k:'sh',em:'🛡️',n:'درع',d:'يحماك من خبطة واحدة كل جولة',prices:[150,380]}
+ {k:'spd',em:'ic-spd',n:'سرعة أكبر',d:'جريك يبقى أسرع (تعدي مسافة أكبر في نفس الوقت)',prices:[60,150,320]},
+ {k:'dj',em:'ic-dj',n:'قفزة مزدوجة',d:'نطة تانية في الهوا',prices:[120]},
+ {k:'mag',em:'ic-mag',n:'مغناطيس فلوس',d:'يلمّ الفلوس من بعيد',prices:[80,200,420]},
+ {k:'sh',em:'ic-sh',n:'درع',d:'يحماك من خبطة واحدة كل جولة',prices:[150,380]}
 ];
 function renderShop(){
   var box2=el('shopList');box2.innerHTML='';
@@ -1086,7 +1095,7 @@ function renderShop(){
     var div=document.createElement('div');div.className='card';
     var btn=document.createElement('button');
     if(lv>=max){btn.textContent='أقصى';btn.className='max';btn.disabled=true;}
-    else{btn.textContent=price+' 💰';btn.disabled=SAVE.money<price;}
+    else{btn.innerHTML='<span class="coin sm"></span>'+price;btn.disabled=SAVE.money<price;}
     (function(u,lv,price){
       btn.onclick=function(){
         if(SAVE.money<price||upVal(u.k)>=u.prices.length)return;
@@ -1094,7 +1103,7 @@ function renderShop(){
         if(u.k==='sh'){P.shield=upVal('sh');}
       };
     })(u,lv,price);
-    div.innerHTML='<span class="em">'+u.em+'</span><span class="tx"><b>'+u.n+
+    div.innerHTML='<span class="em"><span class="ic '+u.em+'"></span></span><span class="tx"><b>'+u.n+
       ' <span style="color:#ffd76a">'+(lv?'مستوى '+lv:'')+'</span></b><small>'+u.d+'</small></span>';
     div.appendChild(btn);box2.appendChild(div);
   }
@@ -1129,7 +1138,7 @@ function onDeath(){
   setTimeout(function(){
     el('overTitle').textContent=P.deathReason==='سقطت'?'وقعت من السطح':'خبطت في حاجة';
     el('oDist').textContent=d;el('oMoney').textContent=SAVE.money;el('oBest').textContent=Math.floor(SAVE.best);
-    el('oMsg').textContent=isBest?'رقم قياسي جديد! 🎉':'أحسن مسافة عندك '+Math.floor(SAVE.best)+' متر. جرّب تاني.';
+    el('oMsg').textContent=isBest?'رقم قياسي جديد!':'أحسن مسافة عندك '+Math.floor(SAVE.best)+' متر. جرّب تاني.';
     showScreen('over');syncHUD();
     el('hud').classList.remove('on');el('ctrls').classList.remove('on');
   },800);
