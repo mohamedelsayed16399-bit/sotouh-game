@@ -596,6 +596,7 @@ function ensureWorld(dist){
     var gapMin=Math.min(gapMax,Math.max(2.0,range*rLo*(1-climb*0.34)));
     var gap=rr(gapMin,gapMax);
     W.plats.push(mkPlatform(last.z1-gap,y,dist));
+    validPair(last,W.plats[W.plats.length-1]);
     W.statDirty=true;
   }
   while(W.plats.length>3&&W.plats[0].z1>P.z+2){W.plats.shift();W.statDirty=true;}
@@ -871,10 +872,34 @@ function drawSkyline(th){
 }
 
 /* ---------- fairness validator: every gap must be clearable, every row dodgeable ---------- */
+var VALID_COV={plats:0,gaps:0,bars:0,crates:0,obs:0};
+var VALID_RUN={gaps:0,bars:0,crates:0,obs:0,bad:[]};
+function validReset(){VALID_RUN={gaps:0,bars:0,crates:0,obs:0,bad:[]};}
+function validPair(p,nx){
+  if(!p||!nx)return;
+  VALID_RUN.gaps++;
+  var gap=p.z1-nx.z0, climb=Math.max(0,nx.y-p.y);
+  var vMax=speedAt(Math.max(0,-p.z1)+400);
+  var R=jumpRange(vMax,JUMP_MAX);
+  if(gap+climb*2.2>R*0.8)VALID_RUN.bad.push({k:'gap',z:Math.round(p.z1),gap:Math.round(gap*10)/10,R:Math.round(R*10)/10});
+  var lanesFree=0;
+  for(var L=0;L<3;L++){var blocked=false;
+    for(var o=0;o<p.obs.length;o++)if(p.obs[o].lane===L&&p.obs[o].t==='tank')blocked=true;
+    if(!blocked)lanesFree++;}
+  if(lanesFree===0)VALID_RUN.bad.push({k:'allTanks',z:Math.round(p.z0)});
+  for(var o2=0;o2<p.obs.length;o2++){
+    var ob=p.obs[o2];VALID_RUN.obs++;
+    if(ob.t==='bar')VALID_RUN.bars++;if(ob.t==='crate')VALID_RUN.crates++;
+    if(ob.t==='bar'&&(ob.z-p.z1)<10.0)VALID_RUN.bad.push({k:'barNearEdge',z:Math.round(ob.z)});
+    if((p.z0-ob.z)<8.5)VALID_RUN.bad.push({k:'obsNearLanding',z:Math.round(ob.z)});
+  }
+}
 function validateWorld(){
   var bad=[];
+  VALID_COV={plats:0,gaps:0,bars:0,crates:0,obs:0};
   for(var i=0;i<W.plats.length-1;i++){
     var p=W.plats[i],nx=W.plats[i+1];
+    VALID_COV.plats++;VALID_COV.gaps++;
     var gap=p.z1-nx.z0;
     var climb=Math.max(0,nx.y-p.y);
     var vMax=speedAt(Math.max(0,-p.z1)+400);   // speed a player could have here (upper bound)
@@ -889,7 +914,7 @@ function validateWorld(){
     }
     if(lanesFree===0)bad.push({k:'allTanks',z:Math.round(p.z0)});
     for(var o2=0;o2<p.obs.length;o2++){
-      var ob=p.obs[o2];
+      var ob=p.obs[o2];VALID_COV.obs++;if(ob.t==='bar')VALID_COV.bars++;if(ob.t==='crate')VALID_COV.crates++;
       if(ob.t==='bar'&&(ob.z-p.z1)<10.0)bad.push({k:'barNearEdge',z:Math.round(ob.z)});
       if((p.z0-ob.z)<8.5)bad.push({k:'obsNearLanding',z:Math.round(ob.z)});
     }
@@ -1358,7 +1383,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r28 · 05:41';
+var BUILD='r31 · 05:44';
 
 function loadGame(){
   try{
@@ -1887,6 +1912,9 @@ window.__TEST={
     return {maxDist:Math.round(maxD),deaths:deaths,steps:n,theme:W.themeIdx};
   },
   validate:function(){return validateWorld();},
+  cov:function(){return VALID_COV;},
+  run:function(){return VALID_RUN;},
+  validReset:function(){validReset();},
   jumpTest:function(){
     // verify every generated gap is reachable at the speed of the moment
     return {maxRange:jumpRange(speedAt(500),JUMP_MAX),atStart:jumpRange(speedAt(0),JUMP_MAX)};
@@ -1917,6 +1945,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else boot();
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r28 · 05:41</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r31 · 05:44</div>
 </body>
 </html>
