@@ -64,7 +64,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;opacity:0;
   background:radial-gradient(circle at 35% 30%,rgba(70,120,180,.92),rgba(30,70,130,.9) 60%,rgba(16,40,84,.88));
   border:2px solid rgba(190,235,255,.75);display:flex;align-items:center;justify-content:center;color:#ffffff;font-weight:900;font-size:14px;text-shadow:0 1px 3px rgba(0,20,40,.9)}
 #btnSlide.act{transform:scale(.94)}
-.hint{position:absolute;bottom:130px;left:50%;transform:translateX(-50%);color:#f2ecff;font-size:15px;
+.hint{position:absolute;bottom:214px;left:50%;transform:translateX(-50%);color:#f2ecff;font-size:15px;
   background:rgba(10,6,22,.5);padding:6px 12px;border-radius:999px;white-space:nowrap;border:1px solid rgba(255,255,255,.12);
   opacity:0;transition:opacity .4s}
 .hint.on{opacity:1}
@@ -258,13 +258,15 @@ var FS=[
 'precision mediump float;',
 'varying vec3 vCol;varying float vFog;varying float vA;varying vec2 vUv;varying vec3 vN;',
 'uniform vec3 uFogCol;uniform float uTint;uniform sampler2D uTex;uniform sampler2D uNrm;',
-'uniform float uTexOn;uniform vec3 uLight;uniform vec2 uRes;',
+'uniform float uTexOn;uniform float uLite;uniform vec3 uLight;uniform vec2 uRes;',
 'void main(){',
 'vec3 base=vCol*0.0039215686;',
 'float shade=1.0;',
 'if(uTexOn>0.5){',
 '  vec3 tex=texture2D(uTex,vUv).rgb;',
-'  base*=mix(vec3(1.0),tex*1.52,0.86);',                                   // the atlas is mid-grey: lift it back to the vertex colour
+'  base*=mix(vec3(1.0),tex*1.42,0.72);',                        // the atlas adds surface, not tone
+'  base=mix(vec3(dot(base,vec3(0.299,0.587,0.114))),base,1.18);',  // saturation restore: a red building stays red
+'  if(uLite<0.5){',
 '  vec3 n=normalize(vN);',
 '  vec3 t=normalize(abs(n.y)>0.5?vec3(1.0,0.0,0.0):vec3(0.0,1.0,0.0));',
 '  vec3 b=cross(n,t);',
@@ -272,6 +274,7 @@ var FS=[
 '  vec3 N=normalize(t*nm.x+b*nm.y+n*nm.z*1.2);',
 '  float d=dot(N,normalize(uLight));',
 '  shade=0.84+0.30*max(d,0.0);',                        // detail light: centred near 1, so nothing goes black
+'  }',
 '}',
 'vec3 c=mix(base*shade,uFogCol*0.0039215686,vFog*0.82);',
 'c=c*(1.0+c*0.34)/(1.0+c*0.52);',                        // gentle filmic tone map: highlights stop clipping
@@ -287,10 +290,10 @@ var SUN_GLSL=[
 ' if(a<=0.001)return c;',
 ' float d=length(vec2((vUv.x-p.x)*aspect,vUv.y-p.y));',
 ' float g=exp(-d*d*5.0/max(s,0.001))*0.28;',
-' float wide=exp(-d*d/(0.42*0.42)*1.7);',
+' float wide=exp(-d*d/(0.52*0.52)*1.9);',
 ' float sb=max(max(c.r,c.g),c.b);float sk=clamp(1.18-sb,0.28,1.0);',
 ' vec3 o=sun*g*sk;',
-' o+=sun*wide*0.34*sk;',
+' o+=sun*wide*0.52*sk;',
 ' o+=vec3(1.0,0.97,0.88)*smoothstep(s*0.60,s*0.14,d)*0.60*sk;',
 ' o+=sun*smoothstep(s*0.9,s*0.55,d)*0.45*sk;',
 ' return c+o*a;}'].join('\n');
@@ -302,7 +305,7 @@ var SKY_FS=[
 SUN_GLSL,
 'void main(){',
 'vec3 hor=uHor*0.0039215686;vec3 top=uTop*0.0039215686;vec3 sun=uSunC*0.0039215686;',
-'vec3 c=mix(hor,top,pow(clamp(vUv.y,0.0,1.0),0.85));',
+'vec3 c=mix(hor,top,pow(clamp(vUv.y,0.0,1.0),0.55));',   // a real vertical gradient: deep zenith, pale warm horizon
 'c=sunAdd(c,sun,uSunP,uSunS,uAspect,uSunA);',
 'if(uStars>0.5){vec2 gq=floor(vUv*vec2(150.0,190.0));float h=hash(gq);',
 'float tw=0.55+0.45*sin(uTime*2.0+h*40.0);',
@@ -376,7 +379,7 @@ function initGL(){
   U.aUv=gl.getAttribLocation(prog,'aUv');U.aNrm=gl.getAttribLocation(prog,'aNrm');
   U.uTex=gl.getUniformLocation(prog,'uTex');U.uNrm=gl.getUniformLocation(prog,'uNrm');
   U.uTexOn=gl.getUniformLocation(prog,'uTexOn');U.uLight=gl.getUniformLocation(prog,'uLight');
-  U.uRes=gl.getUniformLocation(prog,'uRes');
+  U.uRes=gl.getUniformLocation(prog,'uRes');U.uLite=gl.getUniformLocation(prog,'uLite');
   texLoad();
   U.uMVP=gl.getUniformLocation(prog,'uMVP');U.uCam=gl.getUniformLocation(prog,'uCam');
   U.uFogS=gl.getUniformLocation(prog,'uFogS');U.uFogE=gl.getUniformLocation(prog,'uFogE');
@@ -660,7 +663,16 @@ function drawSky(th){
 // ---- CC0 textures (AmbientCG: Concrete034, PaintedPlaster017, Asphalt012) ----
 // one 2x2 atlas: concrete | plaster on the top row, asphalt | concrete on the bottom.
 // The atlas is mid-grey on purpose: the vertex colour still owns the tone, the texture adds surface.
-var TEX={on:false,col:null,nrm:null,tried:false};
+var TEX={on:false,col:null,nrm:null,tried:false,lite:/[?&]lite=1/.test(location.search),samples:[]};
+function texAutoLite(ms){
+  if(TEX.lite)return;
+  TEX.samples.push(ms);
+  if(TEX.samples.length<60)return;
+  var a=TEX.samples.slice().sort(function(x,y){return x-y;});
+  var med=a[a.length>>1];
+  TEX.samples=[];
+  if(med>40){TEX.lite=true;console.log('materials: lite path on, median frame '+med.toFixed(1)+'ms');}
+}
 function texLoad(){
   if(TEX.tried||!GL_OK)return;
   TEX.tried=true;
@@ -707,6 +719,7 @@ function drawBatch(arr,count,buf,mvp,campos,th,cached){
   gl.enableVertexAttribArray(U.aNrm);gl.vertexAttribPointer(U.aNrm,3,gl.FLOAT,false,sb,36);
   if(U.uLight)gl.uniform3fv(U.uLight,LIGHT);
   if(U.uRes)gl.uniform2f(U.uRes,cv.width,cv.height);
+  if(U.uLite)gl.uniform1f(U.uLite,TEX.lite?1:0);
   if(U.uTexOn)gl.uniform1f(U.uTexOn,TEX.on?1:0);
   if(TEX.on){
     gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,TEX.col);
@@ -769,7 +782,7 @@ var THEMES=[ {name:'مغرب',
   prop:[[212,80,64],[52,118,196],[62,164,96]],
   propW:[0.3,0.3,0.2,0.2],gapMul:1.1,dens:1.25,accent:[[212,80,64],[52,118,196],[62,164,96],[234,190,56]]},
  {name:'ضهر',
-  skyTop:[92,138,198],skyHor:[196,216,232],sunCol:[255,217,160],sunX:0.30,sunY:0.66,sunSize:0.034,stars:0,
+  skyTop:[64,118,196],skyHor:[228,222,206],sunCol:[255,214,152],sunX:0.30,sunY:0.66,sunSize:0.038,stars:0,
   fogCol:[196,212,228],fogS:150,fogE:340,
   floor:[[176,172,166],[190,186,180],[158,154,148]],
   wall:[[236,232,220],[204,158,74],[152,68,54],[70,124,118],[238,236,230],[140,88,66],[176,180,178],[196,120,92]],
@@ -2132,9 +2145,9 @@ var JUMPLOG=[];
 var TRACE=[];
 var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
-var moneyFlashT=0,comboT=0,hintT=0,recT=0;
+var moneyFlashT=0,comboT=0,hintT=0,recT=0,LASTFRAME_T=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r223 · 20:18';
+var BUILD='r226 · 20:23';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -2603,6 +2616,10 @@ function render(){
   drawParts();
   drawBatch(vbuf2,vn2,g2buf,mvp,camPos,th);
   }
+  if(window.TEX&&TEX.on&&STATE==='play'){
+    if(LASTFRAME_T)texAutoLite(performance.now()-LASTFRAME_T);
+    LASTFRAME_T=performance.now();
+  }
   if(!CV_SHOWN){CV_SHOWN=true;try{cv.style.opacity=1;}catch(e){}}   // first frame is up: fade the 3D in
 }
 
@@ -3006,6 +3023,8 @@ function boot(){
   showScreen('menu');
   try{
     var bd=document.getElementById('build');
+    // the stamp is a debug affordance, not part of the player's view: ?debug=1 or nothing
+    if(bd&&!/[?&]debug=1/.test(location.search)){bd.style.display='none';bd=null;}
     if(bd){
       // the stamp is written into the served file; boot must not erase the hash that ties a screenshot to a build
       var st=bd.getAttribute('data-stamp')||'';
@@ -3278,6 +3297,6 @@ function charTick(dt){
 }
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="be03b720 159871">r223 · 20:18 · be03b720</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="eb5792a8 160854">r226 · 20:23 · eb5792a8</div>
 </body>
 </html>
