@@ -1296,6 +1296,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
+var BUILD='r12 · 04:34';
 
 function loadGame(){
   try{
@@ -1372,6 +1373,7 @@ function showScreen(id){
   if(!id)['menu','shop','over'].forEach(function(s){el(s).classList.add('hide');});
 }
 function startGame(){
+  startLoop();
   audioResume();
   setSeedFromClock();
   resetPlayer();
@@ -1552,14 +1554,19 @@ function render(){
 }
 
 /* ---------- loop ---------- */
-var lastT=0;
+var lastT=0,loopRunning=false;
+function startLoop(){if(loopRunning)return;loopRunning=true;lastT=0;requestAnimationFrame(loop);}
 function loop(ts){
   if(!lastT)lastT=ts;
-  var dt=(ts-lastT)/1000;lastT=ts;
+  var raw=(ts-lastT)/1000;lastT=ts;          // real frame time, before any clamping
+  var dt=raw;
   if(dt>0.05)dt=0.05;
   if(dt<=0)dt=0.016;
-  // fps
-  FPS.n++;FPS.t+=dt;FPS.sum+=dt;if(dt<FPS.min&&FPS.n>10)FPS.min=dt;
+  // fps counts REAL frame time: a clamped dt can never report slower than 20fps
+  FPS.n++;FPS.t+=raw;FPS.sum+=raw;if(raw<FPS.min&&FPS.n>10)FPS.min=raw;
+  if(STATE==='menu'){                        // the menu is static: one frame, then park
+    render();loopRunning=false;return;
+  }
   if(STATE==='play'){
     if(!window.__FREEZE){
       if(window.__AUTO)aiStep(dt);
@@ -1802,7 +1809,8 @@ function boot(){
   bindInput();
   syncHUD();
   showScreen('menu');
-  requestAnimationFrame(loop);
+  try{var bd=document.getElementById('build');if(bd)bd.textContent=BUILD;console.log('sotouh '+BUILD);}catch(e){}
+  startLoop();
   var q=location.search;
   if(q.indexOf('auto=1')>=0){
     window.__AUTO=true;setSeedFromClock();startGame();
@@ -1812,5 +1820,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else boot();
 
 </script>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50"></div>
 </body>
 </html>
