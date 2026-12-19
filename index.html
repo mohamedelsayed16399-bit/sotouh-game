@@ -73,6 +73,7 @@ h1{font-size:44px;font-weight:900;color:#ffe9a8;letter-spacing:2px;
   font-family:inherit;color:#2a1503;background:linear-gradient(180deg,#ffd977,#ffab3d);
   box-shadow:0 6px 0 #a35d10,0 10px 24px rgba(255,150,40,.3);cursor:pointer;transition:transform .08s}
 .btn:active{transform:translateY(3px);box-shadow:0 3px 0 #a35d10}
+.btn:disabled{opacity:.55;filter:saturate(.45);box-shadow:0 3px 0 rgba(0,0,0,.4);pointer-events:none}
 .btn.ghost{background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.06));
   color:#e8dfff;box-shadow:0 4px 0 rgba(0,0,0,.35);font-size:15px;padding:11px 24px}
 .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
@@ -1582,7 +1583,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r83 · 11:12';
+var BUILD='r84 · 11:16';
 
 function loadGame(){
   try{
@@ -1711,9 +1712,13 @@ var GEM_REVIVE_COST=5;
 function updateReviveBtn(){
   var b=document.getElementById('btnRevive');
   if(!b)return;
-  var can=SAVE.gems>=GEM_REVIVE_COST&&!P.usedRevive;
-  b.style.display=can?'block':'none';
-  b.textContent='كمّل بـ'+GEM_REVIVE_COST+' جواهر ('+SAVE.gems+' عندك)';
+  if(P.usedRevive){b.style.display='none';return;}
+  // nothing in the game ever explained what gems are for; say it at the moment it matters,
+  // and while the player is short, show how short instead of hiding the button entirely
+  var can=SAVE.gems>=GEM_REVIVE_COST;
+  b.style.display='block';b.disabled=!can;
+  b.textContent=can?('كمّل بـ'+GEM_REVIVE_COST+' جواهر ('+SAVE.gems+' عندك)')
+                   :('كمّل بـ'+GEM_REVIVE_COST+' جواهر — فاضلك '+(GEM_REVIVE_COST-SAVE.gems));
 }
 function tryRevive(){
   if(P.usedRevive||SAVE.gems<GEM_REVIVE_COST)return;
@@ -2339,6 +2344,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else boot();
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r83 · 11:12</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r84 · 11:16</div>
 </body>
 </html>
