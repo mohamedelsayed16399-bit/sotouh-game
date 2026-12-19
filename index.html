@@ -258,7 +258,7 @@ var FS=[
 'precision mediump float;',
 'varying vec3 vCol;varying float vFog;varying float vA;varying vec2 vUv;varying vec3 vN;',
 'uniform vec3 uFogCol;uniform float uTint;uniform sampler2D uTex;uniform sampler2D uNrm;',
-'uniform float uTexOn;uniform vec3 uLight;',
+'uniform float uTexOn;uniform vec3 uLight;uniform vec2 uRes;',
 'void main(){',
 'vec3 base=vCol*0.0039215686;',
 'float shade=1.0;',
@@ -273,7 +273,11 @@ var FS=[
 '  float d=dot(N,normalize(uLight));',
 '  shade=0.84+0.30*max(d,0.0);',                        // detail light: centred near 1, so nothing goes black
 '}',
-'vec3 c=mix(base*shade,uFogCol*0.0039215686,vFog*0.82);gl_FragColor=vec4(c*uTint,vA);}'
+'vec3 c=mix(base*shade,uFogCol*0.0039215686,vFog*0.82);',
+'c=c*(1.0+c*0.34)/(1.0+c*0.52);',                        // gentle filmic tone map: highlights stop clipping
+'vec2 vq=(gl_FragCoord.xy/uRes-0.5)*vec2(1.06,1.0);',
+'c*=1.0-0.26*pow(clamp(length(vq)*1.30,0.0,1.0),2.2);',   // light vignette, corners only
+'gl_FragColor=vec4(c*uTint,vA);}'
 ].join('\n');
 
 var SKY_VS=['attribute vec2 aP;varying vec2 vUv;void main(){vUv=aP*0.5+0.5;gl_Position=vec4(aP,0.999,1.0);}'].join('\n');
@@ -372,6 +376,7 @@ function initGL(){
   U.aUv=gl.getAttribLocation(prog,'aUv');U.aNrm=gl.getAttribLocation(prog,'aNrm');
   U.uTex=gl.getUniformLocation(prog,'uTex');U.uNrm=gl.getUniformLocation(prog,'uNrm');
   U.uTexOn=gl.getUniformLocation(prog,'uTexOn');U.uLight=gl.getUniformLocation(prog,'uLight');
+  U.uRes=gl.getUniformLocation(prog,'uRes');
   texLoad();
   U.uMVP=gl.getUniformLocation(prog,'uMVP');U.uCam=gl.getUniformLocation(prog,'uCam');
   U.uFogS=gl.getUniformLocation(prog,'uFogS');U.uFogE=gl.getUniformLocation(prog,'uFogE');
@@ -701,6 +706,7 @@ function drawBatch(arr,count,buf,mvp,campos,th,cached){
   gl.enableVertexAttribArray(U.aUv);gl.vertexAttribPointer(U.aUv,2,gl.FLOAT,false,sb,28);
   gl.enableVertexAttribArray(U.aNrm);gl.vertexAttribPointer(U.aNrm,3,gl.FLOAT,false,sb,36);
   if(U.uLight)gl.uniform3fv(U.uLight,LIGHT);
+  if(U.uRes)gl.uniform2f(U.uRes,cv.width,cv.height);
   if(U.uTexOn)gl.uniform1f(U.uTexOn,TEX.on?1:0);
   if(TEX.on){
     gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,TEX.col);
@@ -2128,7 +2134,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r221 · 20:12';
+var BUILD='r222 · 20:15';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -3272,6 +3278,6 @@ function charTick(dt){
 }
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="831be4ea 159498">r221 · 20:12 · 831be4ea</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="55b37783 159871">r222 · 20:15 · 55b37783</div>
 </body>
 </html>
