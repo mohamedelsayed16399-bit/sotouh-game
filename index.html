@@ -670,14 +670,18 @@ function mkPlatform(zStart,y,dist,safeStart){
          props:[],obs:[],bld:[],seed:Math.floor(rnd()*1e9),
          accent:th.accent[Math.floor(rnd()*th.accent.length)]};
   // ---- obstacles ----
-  var safe=safeStart||11.5;             // clear landing zone at the start of every roof
   // a platform built ahead of the runner is further down the track than the runner is:
   // gate difficulty on the roof's own distance, not on when it happened to be generated
   var pdist=Math.max(dist,-p.z0);
-  var nRow=Math.max(1,Math.min(3,Math.floor((len-safe-9)/8)));
+  // density ramp: the per-metre obstacle count used to be flat, so the second minute only
+  // got faster, not busier. Landing zone and row spacing tighten with distance instead.
+  var safe=safeStart||(pdist>600?9.8:11.5);
+  var rowGap=pdist>600?7.1:7.5;
+  var rowCap=pdist>600?4:3;
+  var nRow=Math.max(1,Math.min(rowCap,Math.floor((len-safe-9)/8)));
   var prevFree=-1,prevZ=999;
   for(var i=0;i<nRow;i++){
-    var z=p.z0-safe-i*Math.max(7.5,(len-safe-9)/Math.max(nRow,1))-rr(0,1.2);
+    var z=p.z0-safe-i*Math.max(rowGap,(len-safe-9)/Math.max(nRow,1))-rr(0,1.2);
     if(z<p.z1+7.0)continue;
     if(prevZ-z<6.5)continue;
     var r=rnd();
@@ -1644,7 +1648,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r116 · 13:39';
+var BUILD='r119 · 13:45';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -2500,6 +2504,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else boot();
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r116 · 13:39</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r119 · 13:45</div>
 </body>
 </html>
