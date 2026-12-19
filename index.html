@@ -894,6 +894,17 @@ function mkPlatform(zStart,y,dist,safeStart){
     if(pick>=acc){pk=(rnd()<0.5)?4:5;}
     p.props.push({x:px,z:pz,k:pk,s:rr(0.7,1.25),ph:rnd()*6.28});
   }
+  // ---- tall furniture: the silhouette a Cairo roof actually has ----
+  // The short props (coop, AC, laundry) live inside the runnable width. These two are what read
+  // against the sky, so they sit outside the outer lane (2.35 + 0.45 of body) where they can be
+  // tall without ever being something the player runs through.
+  if(p.halfW>=4.35&&rnd()<0.78){                 // stair head: the box over the stairwell
+    var hs=rnd()<0.5?-1:1;
+    p.props.push({x:hs*(p.halfW-0.95),z:p.z0-rr(3.2,Math.max(4.4,p.len-3.0)),k:6,s:rr(0.9,1.15),ph:rnd()*6.28});
+  }
+  if(rnd()<0.68){                                // antenna mast, 3 m of it
+    p.props.push({x:(rnd()<0.5?-1:1)*(p.halfW-0.45),z:p.z0-rr(2.2,Math.max(3.2,p.len-2.0)),k:7,s:rr(0.8,1.3),ph:rnd()*6.28});
+  }
   // ---- neighbouring buildings (their roofs sit BELOW ours, like a Cairo roofscape) ----
   for(var b=0;b<6;b++){
     var sd=b%2?1:-1;
@@ -1014,6 +1025,25 @@ function drawPlatform(p,th){
     plate(px2,px2+pw,pz2,pz2+pd,p.y+0.004,shade(conc,ptone),1.0,false,0.55);
     // a second, offset layer at lower alpha softens the patch edges instead of leaving a hard rectangle
     plate(px2+0.5,px2+pw-0.5,pz2+0.4,pz2+pd-0.4,p.y+0.005,shade(conc,ptone*1.03),1.0,false,0.22);
+  }
+  // ---- the roof is not one flat plane ----
+  // A kerbed service strip down one side, and on some roofs a sunken light-well with a raised rim.
+  // Both sit outside the outer lane (2.35 + 0.45 of body), so the run is untouched: this is shape,
+  // not collision. On a 4.4 m roof the strip is the only break in the slab the camera sees.
+  if(p.halfW>=4.35){
+    var kside=(h32(p.bi*211)%2)?1:-1;
+    var kxp=kside*(p.halfW-1.5);
+    var klen=Math.max(2.4,p.len-2.6);
+    box(kxp,p.y+0.075,(p.z0+p.z1)/2,0.26,0.15,klen,shade(conc,1.08),1.0);
+    box(kxp,p.y+0.15,(p.z0+p.z1)/2,0.30,0.04,klen,shade(conc,1.16),1.0);      // lit top edge
+    sunShadow(kxp-0.2,kxp+0.2,(p.z0+p.z1)/2-klen/2,(p.z0+p.z1)/2+klen/2,p.y,0.15,0.18);
+    if((h32(p.bi*307)%3)===0){                                                // sunken light-well
+      var wx=kside*(p.halfW-1.15), wz=p.z1+1.4+((h32(p.bi*419)%1000)/1000)*Math.max(0.4,p.len-4.2);
+      var ww=1.1, wd=1.5;
+      box(wx,p.y+0.06,wz,ww+0.24,0.12,wd+0.24,shade(conc,0.94),1.0);          // rim
+      plate(wx-ww/2,wx+ww/2,wz-wd/2,wz+wd/2,p.y+0.015,shade(conc,0.62),1.0);  // the well itself, in shadow
+      plate(wx-ww/2+0.06,wx+ww/2-0.06,wz-wd/2+0.06,wz+wd/2-0.06,p.y+0.02,shade(conc,0.50),1.0);
+    }
   }
   // dust and sand: gathers along the parapets and in the corners, never in the middle of the walk
   plate(x0,x0+0.9,p.z1,p.z0,p.y+0.006,[196,180,150],1.0,false,0.20);
@@ -1197,6 +1227,24 @@ function drawPlatform(p,th){
         var off=(cy2%2)?0.06:-0.06;
         box(pr.x+off,p.y+0.075+cy2*0.13,pr.z,0.9*bs,0.13,0.62*bs,(cy2%3)?[172,96,72]:[158,86,64],1.0);
       }
+    }else if(pr.k===6){ // stair head: the box over the stairwell, capped, with a door facing the run
+      var sh=2.15*pr.s, sw=1.45*pr.s, sd2=1.9*pr.s;
+      var sg=pr.x<0?1:-1;
+      sunShadow(pr.x-sw*0.6,pr.x+sw*0.6,pr.z-sd2*0.6,pr.z+sd2*0.6,p.y,sh,0.34);
+      box(pr.x,p.y+sh/2,pr.z,sw,sh,sd2,th.wall[1],1.0);
+      box(pr.x,p.y+sh+0.07,pr.z,sw+0.18,0.14,sd2+0.18,shade(th.wall[1],0.90),1.0);      // capping slab
+      box(pr.x+sg*(sw/2+0.015),p.y+0.80*pr.s,pr.z,0.04,1.60*pr.s,0.74*pr.s,[52,46,42],1.0); // door recess
+      box(pr.x+sg*(sw/2+0.03),p.y+1.62*pr.s,pr.z,0.03,0.06,0.78*pr.s,shade(th.wall[1],0.72),1.0);
+      box(pr.x,p.y+sh+0.42,pr.z+sd2*0.28,0.13,0.62,0.13,[122,118,110],1.0);              // vent stub
+    }else if(pr.k===7){ // antenna: mast, crossbars, a stay
+      var ah=2.9*pr.s;
+      box(pr.x,p.y+ah/2,pr.z,0.075,ah,0.075,[132,132,138],1.0);
+      for(var ab=0;ab<3;ab++){
+        var ay=p.y+ah*(0.60+ab*0.15), aw=0.92-ab*0.24;
+        box(pr.x,ay,pr.z,aw,0.045,0.045,[148,148,154],1.0);
+      }
+      box(pr.x,p.y+ah+0.08,pr.z,0.05,0.18,0.05,[172,172,178],1.0);
+      box(pr.x-0.30,p.y+ah*0.52,pr.z,0.42,0.03,0.03,[120,120,126],1.0);
     }else{ // laundry line
       var lx=pr.x*0.9;
       box(lx,p.y+1.55,pr.z,0.07,1.1,0.07,[150,150,158],1.0);
@@ -1310,6 +1358,23 @@ function drawPlatform(p,th){
         box(nkx,B.top+0.62+1.15,nkz,0.62,0.62,0.06,[214,214,208],1.0);
       }
     }
+    // Every Cairo roof has a stair head, and most have an aerial. Without them the neighbours are
+    // boxes with small objects on top, which is what "it looks like Roblox" means: the silhouette
+    // has no bumps in it. One stair head and one mast per building, hashed so no two match.
+    var nbase=B.top+0.62;
+    var shx=B.x+(B.x>0?-1:1)*(B.w*0.5-1.05);
+    var shz=B.z+(((h32(B.ci*733)%1000)/1000)-0.5)*B.d*0.45;
+    var shw=1.55+((h32(B.ci*37)%100)/100)*0.5, shd=1.7+((h32(B.ci*41)%100)/100)*0.6;
+    var shh=2.1+((h32(B.ci*43)%100)/100)*0.7;
+    box(shx,nbase+shh/2,shz,shw,shh,shd,shade(B.c,0.90),1.0);
+    box(shx,nbase+shh+0.07,shz,shw+0.18,0.14,shd+0.18,shade(B.c,1.04),1.0);
+    box(shx,nbase+shh*0.40,shz-(shd/2+0.02),0.62,1.55,0.05,[54,48,44],1.0);     // door on the run-facing side
+    var ax2=B.x+(B.x>0?1:-1)*(B.w*0.5-0.35);
+    var az2=B.z+(((h32(B.ci*517)%1000)/1000)-0.5)*B.d*0.7;
+    var ah2=3.0+((h32(B.ci*53)%100)/100)*2.2;
+    box(ax2,nbase+ah2/2,az2,0.09,ah2,0.09,[128,128,134],1.0);
+    box(ax2,nbase+ah2*0.72,az2,1.0,0.05,0.05,[146,146,152],1.0);
+    box(ax2,nbase+ah2*0.88,az2,0.7,0.04,0.04,[146,146,152],1.0);
     if(B.win){
       // both faces carry windows: a slab with one blank side reads as cardboard
       var wc0=th.stars?[255,214,120]:[56,50,60];
@@ -2148,7 +2213,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0,LASTFRAME_T=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r233 · 20:51';
+var BUILD='r236 · 21:01';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -3379,6 +3444,6 @@ function charTick(dt){
 }
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="f53937b0 165398">r233 · 20:51 · f53937b0</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="6115a3e8 169729">r236 · 21:01 · 6115a3e8</div>
 </body>
 </html>
