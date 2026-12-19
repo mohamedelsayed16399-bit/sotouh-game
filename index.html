@@ -35,7 +35,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;opacity:0;
 #hDist span{font-size:10px;color:#c9bde8;font-weight:600}
 #hBest{top:74px;left:10px;font-size:10.5px;color:#d9cdf7;background:rgba(12,8,26,.45);
   border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:3px 9px;position:absolute;font-weight:600}
-#combo{position:absolute;top:46%;left:50%;transform:translate(-50%,-50%) scale(.6);opacity:0;
+#combo{position:absolute;top:18%;left:50%;transform:translate(-50%,-50%) scale(.6);opacity:0;
   color:#ffd76a;font-weight:800;font-size:26px;text-shadow:0 3px 12px rgba(0,0,0,.6);transition:opacity .2s,transform .2s}
 #combo.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
 #rec{position:absolute;top:13.5%;left:50%;transform:translate(-50%,-50%) scale(.7);opacity:0;white-space:nowrap;
@@ -1641,7 +1641,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r108 · 12:47';
+var BUILD='r110 · 13:18';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -2469,6 +2469,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else boot();
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r108 · 12:47</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r110 · 13:18</div>
 </body>
 </html>
