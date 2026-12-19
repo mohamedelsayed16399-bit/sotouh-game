@@ -385,6 +385,9 @@ function ensureCap(need,dyn){
 }
 var PIXEL_BUDGET=720000;
 // internal render scale (1.0 = native). 0.78 = 61% of the pixels, upscaled by CSS.
+// A/B switch kept in the shipped build: ?cut=old restores the pre-r277 geometry behaviour so a
+// measurement can compare the two paths in ONE lease and one tab, by changing the query string.
+var CUT_OLD=/[?&]cut=old/.test(location.search);
 var RES_SCALE=/[?&]rs=([0-9.]+)/.test(location.search)?parseFloat(RegExp.$1):0.78;
 var gbuf,g2buf;
 
@@ -508,7 +511,7 @@ function cyl(cx,cy,cz,r,h,seg,col,l,topCol){
   seg=seg||10;
   // A drum 0.5 m across, seen from a camera running past it, does not need 10 segments: at 6 the
   // silhouette is the same and it costs 40% fewer vertices. Big tanks keep their 10.
-  if(r<0.75&&seg>6)seg=6;
+  if(!CUT_OLD&&r<0.75&&seg>6)seg=6;
   var y0=cy,y1=cy+h;
   for(var i=0;i<seg;i++){
     var a0=i/seg*Math.PI*2,a1=(i+1)/seg*Math.PI*2;
@@ -1639,7 +1642,7 @@ function drawUnderBuilding(p,th){
       var zz=zf-0.04;
       quad([wx-0.4,wy,zz],[wx+0.4,wy,zz],[wx+0.4,wy+1.25,zz],[wx-0.4,wy+1.25,zz],wc,1.0);
       // the sill is a ledge seen from the front and above: a plate, not a 30-vertex solid
-      if(r%2===0&&!th.stars)plate(wx-0.55,wx+0.55,zz-0.6,zz-0.04,wy-0.14,shade(fc,1.06),1.0);
+      if(r%2===0&&!th.stars){if(CUT_OLD)box(wx,wy-0.14,zz-0.32,1.1,0.12,0.55,shade(fc,1.06),1.0);else plate(wx-0.55,wx+0.55,zz-0.6,zz-0.04,wy-0.14,shade(fc,1.06),1.0);}
     }
   }
   for(var r2=0;r2<4;r2++){
@@ -1700,6 +1703,17 @@ function drawCity(th){
       var col=mix3(shade(c,tone*0.84),th.fogCol,0.20);   // darker and less hazed: the skyline must silhouette against the sky
       box(x,base+(top-base)/2,zc,w,top-base,d,col,1.0);
       box(x,top-0.5,zc,w*0.94,0.9,d*0.94,shade(col,0.86),1.0);   // parapet band on the roof
+      // ---- the silhouette where the block meets the sky ----
+      // A flat top edge reads as a cardboard box however many windows it carries. A coping that
+      // overhangs by a few centimetres and catches the light, plus one object breaking the skyline,
+      // is what makes it read as a building, and it costs 6 vertices plus one small box.
+      plate(x-w*0.5,x+w*0.5,zc-d*0.5,zc+d*0.5,top+0.06,shade(col,1.12),1.0);
+      plate(x-w*0.5,x+w*0.5,zc+d*0.5-0.10,zc+d*0.5+0.02,top-0.02,shade(col,0.66),1.0);
+      if((h>>>7)%3!==0){
+        var bx2=x+((h>>>11)%2?1:-1)*(w*0.24), bz2=zc+((h>>>15)%2?1:-1)*(d*0.22);
+        box(bx2,top+0.55,bz2,1.5,1.1,1.1,shade(col,0.94),1.0);       // a tank or a stair head on the roof
+        plate(bx2-0.8,bx2+0.8,bz2-0.6,bz2+0.6,top+1.14,shade(col,1.18),1.0);
+      }
       plate(x-w/2,x+w/2,zc-d/2,zc+d/2,top+0.03,shade(col,0.88),1.0);
       // ---- facades: a mid-distance block with no windows is the sand slab the eye reads as cardboard ----
       var fx=x-side*(w/2+0.03);
@@ -2380,7 +2394,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0,LASTFRAME_T=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r279 · 23:28';
+var BUILD='r281 · 23:31';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -3870,6 +3884,6 @@ function propTick(){
 }
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="042b92b0 194478">r279 · 23:28 · 042b92b0</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="23c74232 195619">r281 · 23:31 · 23c74232</div>
 </body>
 </html>
