@@ -685,7 +685,7 @@ function mkPlatform(zStart,y,dist,safeStart){
   for(var i=0;i<nRow;i++){
     var z=p.z0-safe-i*Math.max(rowGap,(len-safe-9)/Math.max(nRow,1))-rr(0,1.2);
     if(z<p.z1+7.0)continue;
-    if(prevZ-z<6.5)continue;
+    if(prevZ-z<Math.max(6.5,speedAt(pdist)*1.2))continue;   // never two decisions closer than 1.2s apart
     var r=rnd();
     if(pdist<120){continue;}                      // first 120m: pure gap-running, no obstacles
     if(r<0.30&&z>p.z1+BAR_EDGE_MIN){ // overhead bar spanning all lanes -> slide (raised: the slide must actually appear)
@@ -1658,7 +1658,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r123 · 13:57';
+var BUILD='r124 · 14:02';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -2514,6 +2514,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else boot();
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r123 · 13:57</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r124 · 14:02</div>
 </body>
 </html>
