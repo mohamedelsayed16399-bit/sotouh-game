@@ -150,7 +150,7 @@ h1{font-size:44px;font-weight:900;color:#ffe9a8;letter-spacing:2px;
       <div class="title2" id="overTitle">خلصت الجولة</div>
       <div class="stats">
         <div><b id="oDist">0</b><span>مسافة (م)</span></div>
-        <div><b id="oMoney">0</b><span>فلوس</span></div>
+        <div><b id="oMoney">0</b><span id="oMoneyL">فلوس</span></div>
         <div><b id="oBest">0</b><span id="oBestL">أحسن</span></div>
       </div>
       <div class="sub" id="oMsg"></div>
@@ -1582,7 +1582,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r81 · 10:56';
+var BUILD='r82 · 11:07';
 
 function loadGame(){
   try{
@@ -1689,7 +1689,7 @@ function showRecord(){
   try{sRecord();}catch(e){}
 }
 function startGame(){
-  P.best0=SAVE.best;P.recHit=false;recT=0;if(el('rec'))el('rec').classList.remove('on');
+  P.best0=SAVE.best;P.money0=SAVE.money;P.recHit=false;recT=0;if(el('rec'))el('rec').classList.remove('on');
   lastAutoSave=0;
   startLoop();
   audioResume();
@@ -1748,6 +1748,9 @@ function onDeath(){
   setTimeout(function(){
     el('overTitle').textContent=P.deathReason==='سقطت'?'وقعت من السطح':'خبطت في حاجة';
     el('oDist').textContent=d;el('oMoney').textContent=SAVE.money;
+    // the total was already there, but nothing said what THIS run added to it
+    var earned=SAVE.money-(P.money0||0);
+    el('oMoneyL').textContent=earned>0?('فلوس (+'+earned+' في الجولة)'):'فلوس';
     if(isBest&&prevBest===0){          // no previous best at all
       el('oBest').textContent='—';
       el('oBestL').textContent='أحسنك القديم';
@@ -2332,6 +2335,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else boot();
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r81 · 10:56</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r82 · 11:07</div>
 </body>
 </html>
