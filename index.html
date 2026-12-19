@@ -1582,7 +1582,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r82 · 11:07';
+var BUILD='r83 · 11:12';
 
 function loadGame(){
   try{
@@ -1699,7 +1699,11 @@ function startGame(){
   showScreen(null);
   el('hud').classList.add('on');el('ctrls').classList.add('on');
   syncHUD();
-  hint('سحب لفوق تنط، لتحت تتزحلق',3000);
+  // the same tutorial line every single run turns into noise; it is in the menu anyway
+  SAVE.runs=(SAVE.runs||0)+1;
+  if(SAVE.runs<=3)hint('سحب لفوق تنط، لتحت تتزحلق',3000);
+  else{el('hint').classList.remove('on');hintT=0;}
+  try{saveGame();}catch(e){}
   sWhoosh();
 }
 // gems had no use at all: collected, shown in the HUD, and never spent. They now buy one continue per run.
@@ -2335,6 +2339,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else boot();
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r82 · 11:07</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r83 · 11:12</div>
 </body>
 </html>
