@@ -1481,13 +1481,17 @@ function rbox(px,py,pz,sx,sy,sz,ax,az,col,drop){
     quad(q[0],q[4],q[5],q[1],c,0.95,true);
   }
   var hx=sx/2,hz=sz/2,hy=sy;
-  if(!drop)draw(hx+0.055,hy+0.055,hz+0.055,[24,20,26]);   // dark outline so the silhouette reads on grey roofs
+  if(OUTLINE)return;   // no shell: a per-box shell draws seams between limbs and spikes on rotated legs
   draw(hx,hy,hz,col);
 }
 
 var CAP=[222,218,210],SKIN=[232,186,148],SKIN2=[206,158,120],HOOD=[236,122,38],HOOD2=[198,92,24],JEANS=[48,80,146],SHOE=[64,60,72],HAIR=[76,54,44],CAPC=[176,62,54];
 function shadeC(c,k){return [Math.min(255,Math.round(c[0]*k)),Math.min(255,Math.round(c[1]*k)),Math.min(255,Math.round(c[2]*k))];}
+var OUTLINE=0;
 function drawPlayer(){
+  OUTLINE=1;drawBody();OUTLINE=0;drawBody();   // one outline pass behind the colour pass: no seams between limbs
+}
+function drawBody(){
   var sliding=P.slide>0;
   var ph=P.phase;
   var sw=P.grounded?Math.sin(ph):0;
@@ -1506,14 +1510,14 @@ function drawPlayer(){
   var hipY=baseY+0.62;
   // ---- legs: thigh+shin, pivot at hip, foot swings forward (-z) ----
   var lA=sw*0.85, lB=sw2*0.85;
-  rbox(x-0.17,hipY,z,0.26,0.62,0.28,lA,0,JEANS);
-  rbox(x+0.17,hipY,z,0.26,0.62,0.28,lB,0,JEANS);
+  rbox(x-0.205,hipY,z,0.24,0.62,0.28,lA,0,JEANS);
+  rbox(x+0.205,hipY,z,0.24,0.62,0.28,lB,0,JEANS);
   var fyA=hipY-0.62*Math.cos(lA), fzA=z-0.62*Math.sin(lA)-0.07;
   var fyB=hipY-0.62*Math.cos(lB), fzB=z-0.62*Math.sin(lB)-0.07;
-  rbox(x-0.17,fyA+0.11,fzA,0.32,0.20,0.28,0,0,SHOE,1);
-  rbox(x+0.17,fyB+0.11,fzB,0.32,0.20,0.28,0,0,SHOE,1);
-  rbox(x-0.17,fyA+0.02,fzA,0.34,0.07,0.30,0,0,[218,216,208],1);
-  rbox(x+0.17,fyB+0.02,fzB,0.34,0.07,0.30,0,0,[218,216,208],1);
+  rbox(x-0.205,fyA+0.11,fzA,0.32,0.20,0.28,0,0,SHOE,1);
+  rbox(x+0.205,fyB+0.11,fzB,0.32,0.20,0.28,0,0,SHOE,1);
+  rbox(x-0.205,fyA+0.02,fzA,0.34,0.07,0.30,0,0,[218,216,208],1);
+  rbox(x+0.205,fyB+0.02,fzB,0.34,0.07,0.30,0,0,[218,216,208],1);
   // ---- torso: wide chest + waist band + shoulders + hood on the back ----
   rbox(x,baseY+1.34,z,0.62,0.62,0.40,0,0,HOOD);
   rbox(x,baseY+0.76,z,0.58,0.18,0.38,0,0,HOOD2);
@@ -1535,12 +1539,12 @@ function drawPlayer(){
   arm( 1,-sw2*0.6);
   // ---- neck + head + cap + hair + ears ----
   rbox(x,baseY+1.52,z,0.20,0.16,0.20,0,0,SKIN2,1);
-  rbox(x,baseY+1.94,z,0.44,0.44,0.42,0,0,SKIN);
-  rbox(x,baseY+2.07,z+0.035,0.47,0.28,0.47,0,0,CAPC);            // a cap, not a black blob
-  rbox(x,baseY+2.19,z+0.035,0.36,0.10,0.36,0,0,shadeC(CAPC,1.10));
-  rbox(x,baseY+1.97,z-0.245,0.42,0.06,0.16,0,0,CAPC,1);          // brim at the front
-  rbox(x,baseY+1.88,z+0.10,0.45,0.12,0.30,0,0,HAIR,1);           // hair under the cap
-  rbox(x,baseY+1.93,z+0.195,0.44,0.36,0.06,0,0,HAIR,1);          // the back of the head is hair, not a face
+  rbox(x,baseY+1.90,z,0.37,0.37,0.36,0,0,SKIN);
+  rbox(x,baseY+2.01,z+0.03,0.40,0.23,0.40,0,0,CAPC);            // a cap, not a black blob
+  rbox(x,baseY+2.10,z+0.03,0.31,0.08,0.31,0,0,shadeC(CAPC,1.10));
+  rbox(x,baseY+1.91,z-0.205,0.35,0.055,0.14,0,0,CAPC,1);          // brim at the front
+  rbox(x,baseY+1.83,z+0.09,0.38,0.10,0.26,0,0,HAIR,1);           // hair under the cap
+  rbox(x,baseY+1.87,z+0.165,0.37,0.31,0.06,0,0,HAIR,1);          // the back of the head is hair, not a face
   rbox(x,baseY+1.86,z+0.20,0.30,0.10,0.05,0,0,shadeC(HAIR,1.18),1);
   rbox(x-0.215,baseY+1.88,z+0.02,0.045,0.13,0.14,0,0,SKIN2,1);
   rbox(x+0.215,baseY+1.88,z+0.02,0.045,0.13,0.14,0,0,SKIN2,1);
@@ -1761,7 +1765,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r171 · 16:47';
+var BUILD='r176 · 16:55';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -2675,6 +2679,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else boot();
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="e98a2a4d 127088">r171 · 16:47 · e98a2a4d</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="3dadd10f 127238">r176 · 16:55 · 3dadd10f</div>
 </body>
 </html>
