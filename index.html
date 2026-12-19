@@ -217,6 +217,7 @@ var prog,progSky,U={},skyBuf,skyU={};
 var MAXV=46000;
 var vbuf=new Float32Array(MAXV*7), vn=0;
 var vbuf2=new Float32Array(20000*7), vn2=0;
+var PIXEL_BUDGET=720000;
 var gbuf,g2buf;
 
 function initGL(){
@@ -371,7 +372,11 @@ function mul4(out,a,b){
 function resizeGL(){
   if(!GL_OK)return;
   var dpr=Math.min(window.devicePixelRatio||1,2);
-  var w=Math.floor(cv.clientWidth*dpr),h=Math.floor(cv.clientHeight*dpr);
+  var maxPx=window.__MAXPX||PIXEL_BUDGET;
+  var cw=Math.max(1,cv.clientWidth),ch=Math.max(1,cv.clientHeight);
+  var px=cw*dpr*ch*dpr;
+  if(px>maxPx&&dpr>1){dpr=Math.max(1,dpr*Math.sqrt(maxPx/px));}
+  var w=Math.floor(cw*dpr),h=Math.floor(ch*dpr);
   if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}
   gl.viewport(0,0,cv.width,cv.height);
 }
@@ -1296,7 +1301,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r12 · 04:34';
+var BUILD='r14 · 04:41';
 
 function loadGame(){
   try{
@@ -1540,7 +1545,7 @@ function render(){
   camUp=[upx/upl,upy/upl,upz/upl];
 
   gl.clearColor(th.fogCol[0]/255,th.fogCol[1]/255,th.fogCol[2]/255,1);
-  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  gl.clear((window.__NOCLEAR?0:gl.COLOR_BUFFER_BIT)|gl.DEPTH_BUFFER_BIT);
   drawSky(th);
   gl.useProgram(prog);
   if(W.statDirty){buildStatic();W.statDirty=false;}
@@ -1820,6 +1825,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else boot();
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50"></div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r14 · 04:41</div>
 </body>
 </html>
