@@ -2266,7 +2266,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0,LASTFRAME_T=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r259 · 22:24';
+var BUILD='r261 · 22:27';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -3396,11 +3396,13 @@ function threeRender(ex,ey,ez,tx,ty,tz){
   var dt=CHAR.last?Math.min(0.05,(now-CHAR.last)/1000):0.016;
   CHAR.last=now;
   charTick(dt);
+  try{propTick();}catch(e){}
   R.render(T3.scene,cam);          // own context: no inherited state, no clearing the game's buffer
   return true;
 }
 
 threeLoad();
+try{propLoad();}catch(e){}
 /* ================= real rigged character (CC0 glTF) =================
    The box man is gone once this loads: a 1,854-triangle skinned model with its own
    idle / run / jump / punch clips. Movement stays in code, the clips are in place. */
@@ -3625,7 +3627,76 @@ function charTick(dt){
   CHAR.mixer.update(dt);
 }
 
+/* ================= real rooftop clutter (CC0 glTF, instanced) =================
+   The roofs were drawn as hand-built boxes in the legacy batcher, which is why they read as a
+   plaza with three props on it. These are real CC0 models from poly.pizza (Quaternius water tank,
+   Kenney satellite dish, plus an AC unit and a crate stack), drawn on the same overlay canvas as
+   the character, one InstancedMesh per model so the whole roofscape is four draw calls. */
+// native sizes measured from each file's own POSITION accessors: these models are authored in
+// tiny units (the tank is 0.04 units tall), so each gets a scale that lands it at a real size and
+// a base offset that puts its lowest point on the roof plane.
+var PROP_FIT=[{scale:47.5,yOff:1.19},{scale:17.74,yOff:0},{scale:170,yOff:0},{scale:31.8,yOff:0.35}];
+var PROP={models:[],ready:false,tried:false,names:['tank','dish','ac','crate'],cap:260,mesh:[]};
+function propLoad(){
+  if(PROP.tried||!window.THREE||!THREE.GLTFLoader)return;
+  PROP.tried=true;
+  var L=new THREE.GLTFLoader(),left=PROP.names.length;
+  PROP.names.forEach(function(nm,idx){
+    L.load('models/props/'+nm+'.glb',function(g){
+      var root=g.scene, meshes=[];
+      root.traverse(function(o){if(o.isMesh)meshes.push(o);});
+      // flatten to a single geometry per model: merge by material is overkill at this triangle count,
+      // so keep the meshes and instance each one
+      PROP.models[idx]={root:root,meshes:meshes};
+      if(--left===0)propBuild();
+    },undefined,function(e){console.warn('prop '+nm+' failed',e);if(--left===0)propBuild();});
+  });
+}
+function propBuild(){
+  if(!T3||!T3.ready)return;
+  for(var i=0;i<PROP.models.length;i++){
+    var m=PROP.models[i];if(!m)continue;
+    for(var k=0;k<m.meshes.length;k++){
+      var src=m.meshes[k];
+      var im=new THREE.InstancedMesh(src.geometry,src.material,PROP.cap);
+      im.frustumCulled=false;im.castShadow=true;im.receiveShadow=true;
+      im.count=0;
+      T3.scene.add(im);
+      PROP.mesh.push({im:im,model:i});
+    }
+  }
+  PROP.ready=PROP.mesh.length>0;
+}
+var PROP_M=new THREE.Matrix4(),PROP_Q=new THREE.Quaternion(),PROP_P=new THREE.Vector3(),PROP_S=new THREE.Vector3();
+function propTick(){
+  if(!PROP.ready||!T3||!T3.ready)return;
+  for(var i=0;i<PROP.mesh.length;i++)PROP.mesh[i].im.count=0;
+  var n=PROP.mesh.length;if(!n)return;
+  var slots=new Array(n);for(var q=0;q<n;q++)slots[q]=0;
+  for(var pi=0;pi<W.plats.length;pi++){
+    var p=W.plats[pi];
+    if(p.z0<P.z-40||p.z1>P.z+140)continue;                 // only what the camera can see
+    for(var ci=0;ci<p.props.length;ci++){
+      var pr=p.props[ci];
+      var model=pr.k===0?0:(pr.k===1?2:(pr.k===2?3:1));     // tank, AC, coop->crate, laundry->dish
+      var fit=PROP_FIT[model]||PROP_FIT[0];
+      var s=(pr.s||1)*fit.scale*0.62;
+      var mset=PROP.mesh.filter(function(o){return o.model===model;});
+      for(var kk=0;kk<mset.length;kk++){
+        var o=mset[kk];
+        if(o.im.count>=PROP.cap)continue;
+        PROP_Q.setFromAxisAngle(new THREE.Vector3(0,1,0),pr.ph||0);
+        PROP_P.set(pr.x,p.y+fit.yOff*(s/fit.scale),pr.z);
+        PROP_S.set(s,s,s);
+        PROP_M.compose(PROP_P,PROP_Q,PROP_S);
+        o.im.setMatrixAt(o.im.count++,PROP_M);
+      }
+    }
+  }
+  for(var mi=0;mi<PROP.mesh.length;mi++)PROP.mesh[mi].im.instanceMatrix.needsUpdate=true;
+}
+
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="8fd88e97 180683">r259 · 22:24 · 8fd88e97</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="bd2d4434 184085">r261 · 22:27 · bd2d4434</div>
 </body>
 </html>
