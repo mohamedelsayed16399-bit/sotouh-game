@@ -1154,6 +1154,12 @@ function drawPlatform(p,th){
     var B=p.bld[b];
     box(B.x,B.y,B.z,B.w,B.h,B.d,B.c,1.0);
     box(B.x,B.top+0.25,B.z,B.w+0.3,0.5,B.d+0.3,shade(B.c,1.08),1.0);
+    // a real parapet round the neighbour's roof: without it the roof is a pale plane seen edge-on
+    // with no wall under it, and it reads as a slab floating in the air
+    box(B.x,B.top+0.78,B.z-(B.d/2+0.12),B.w+0.34,0.62,0.24,shade(B.c,0.94),1.0);
+    box(B.x,B.top+0.78,B.z+(B.d/2+0.12),B.w+0.34,0.62,0.24,shade(B.c,0.88),1.0);
+    box(B.x-(B.w/2+0.12),B.top+0.78,B.z,0.24,0.62,B.d+0.34,shade(B.c,0.82),1.0);
+    box(B.x+(B.w/2+0.12),B.top+0.78,B.z,0.24,0.62,B.d+0.34,shade(B.c,0.98),1.0);
     if(B.win){
       // both faces carry windows: a slab with one blank side reads as cardboard
       var wc0=th.stars?[255,214,120]:[56,50,60];
@@ -1838,7 +1844,7 @@ function updateCamera(dt){
     return;
   }
   var falling=(CAM.goodY!==undefined&&P.y<CAM.goodY-5);
-  var tx=P.x*0.4+1.7, ty=P.y+6.2, tz=P.z+10.4;
+  var tx=P.x*0.4+1.7, ty=P.y+4.4, tz=P.z+9.9;   // lower eye: the roof edge must cut the frame, not the floor fill it
   if(falling){
     tx=P.x*0.72+0.35;
     ty=Math.min(CAM.goodY-0.6,P.y+4.2);
@@ -1989,7 +1995,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r211 · 19:43';
+var BUILD='r213 · 19:48';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -2408,7 +2414,7 @@ function render(){
   var shake=CAM.shake*0.28;
   var sx=(vrnd()-0.5)*shake,sy=(vrnd()-0.5)*shake;
   var ex=CAM.x+sx,ey=CAM.y+sy,ez=CAM.z;
-  var tx=P.x*0.24+0.9,ty=P.y+1.2,tz=P.z-11.0;
+  var tx=P.x*0.24+0.9,ty=P.y+1.9,tz=P.z-11.0;   // flatter look: less floor, more building face across the gap
   if(window.__CLOSE){tx=P.x*0.9;ty=P.y+1.05;tz=P.z-1.6;}
   if(!P.alive&&CAM.deathY!==undefined){tx=(CAM.deathTX!==undefined)?CAM.deathTX:CAM.deathX;ty=(CAM.deathTY!==undefined)?CAM.deathTY:CAM.deathY-6;tz=(CAM.deathTZ!==undefined)?CAM.deathTZ:CAM.deathZ-16;}
   else if(CAM.goodY!==undefined&&P.y<CAM.goodY-6){ty=P.y+1.6;tz=P.z-2.0;}
@@ -3113,6 +3119,6 @@ function charTick(dt){
 }
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="2ebc22b2 150746">r211 · 19:43 · 2ebc22b2</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="cf248080 151378">r213 · 19:48 · cf248080</div>
 </body>
 </html>
