@@ -180,6 +180,24 @@ var cv=document.getElementById('cv');
 var gl=cv.getContext('webgl',{antialias:true,alpha:false,powerPreference:'high-performance'})
      ||cv.getContext('experimental-webgl');
 var GL_OK=!!gl;
+// Android can take the WebGL context away when the app goes to the background.
+// Without this the game comes back to a frozen black canvas and never recovers.
+var GL_LOST=false;
+if(gl){
+  cv.addEventListener('webglcontextlost',function(e){e.preventDefault();GL_LOST=true;},false);
+  cv.addEventListener('webglcontextrestored',function(){
+    GL_LOST=false;
+    try{rebuildGL();}catch(err){}
+  },false);
+}
+function rebuildGL(){
+  // everything the context owned is gone: programs, buffers, the baked sky
+  skySlots[0].tex=null;skySlots[0].fbo=null;skySlots[1].tex=null;skySlots[1].fbo=null;
+  skyCur=0;skyBakeKey='';skyBakeCount=0;
+  initGL();
+  W.statDirty=true;
+  if(typeof render==='function')render();
+}
 
 var VS=[
 'attribute vec3 aPos;attribute vec3 aCol;attribute float aA;',
@@ -1539,7 +1557,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r65 · 08:26';
+var BUILD='r66 · 08:47';
 
 function loadGame(){
   try{
@@ -1807,6 +1825,7 @@ function setSeedFromClock(){
   RNG=mulberry32((Date.now()&0x7fffffff)>>>0);
 }
 function render(){
+  if(!GL_OK||GL_LOST)return;      // a lost context draws nothing until it is restored
   FRAME_STATS.calls=0;FRAME_STATS.verts=0;
   var th=THEMES[W.themeIdx];
   // fog follows the same crossfade as the sky, otherwise the horizon cuts while the sky blends
@@ -2223,6 +2242,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else boot();
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r65 · 08:26</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r66 · 08:47</div>
 </body>
 </html>
