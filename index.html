@@ -832,9 +832,11 @@ function mkPlatform(zStart,y,dist,safeStart){
   var v=speedAt(dist);
   var th=THEMES[W.themeIdx];
   var wide=rnd();
-  // NARROWING TRIED AND REVERTED: 3.2/3.5/4.2 pushed the fairness ladder red (seed 8, "allTanks"
-  // at 1279 m: all three lanes blocked). The widths are back to the values the ladder was green on.
-  var halfW=wide<0.3?3.5:(wide<0.72?4.4:5.7);
+  // A Cairo roof is a corridor, not a plaza. These are the narrowed widths, re-tried on top of the
+  // row-coverage fix: the first attempt looked like it broke the ladder, but the ladder's check was
+  // wrong (it counted tanks anywhere on a roof). With the row check fixed and the placement
+  // guaranteed, the corridor is safe.
+  var halfW=wide<0.3?3.2:(wide<0.72?3.5:4.2);
   // the roof's own distance decides its length: long roofs exist only far out, where the
   // extra length carries a second row of obstacles
   var pd0=Math.max(dist,-zStart);
@@ -870,13 +872,30 @@ function mkPlatform(zStart,y,dist,safeStart){
     }else if(r<0.62){ // two lanes blocked, one always free
       var free=Math.floor(rnd()*3);
       if(free===prevFree&&prevZ-z<11)free=(free+1)%3;
+      // THE FREE LANE MUST BE FREE IN SPACE, NOT JUST IN THIS ROW: a single-lane obstacle from a
+      // neighbouring row within the same body length makes the "free" lane blocked too, and that
+      // is an impossible row. If it is taken, move this row to a lane that is clear.
+      var lb1=lanesBlockedNear(p,z);
+      if(lb1[free]){var alt=[0,1,2].filter(function(L){return !lb1[L];});if(!alt.length)continue;free=alt[0];}
       prevFree=free;prevZ=z;
       for(var L=0;L<3;L++){ if(L===free)continue;
         p.obs.push(mkObs(th,z,L,pdist)); }
       LASTZ=z;
-    }else{ // single lane
-      p.obs.push(mkObs(th,z,Math.floor(rnd()*3),pdist));LASTZ=z;
+    }else{ // single lane, and never the lane that would close a row
+      var lb2=lanesBlockedNear(p,z);
+      var open=[0,1,2].filter(function(L){return !lb2[L];});
+      var lanePick=open.length?open[Math.floor(rnd()*open.length)]:Math.floor(rnd()*3);
+      p.obs.push(mkObs(th,z,lanePick,pdist));LASTZ=z;
     }
+  }
+  // which lanes already carry an obstacle within one body length of this depth
+  function lanesBlockedNear(pl,z){
+    var st={0:false,1:false,2:false};
+    for(var i2=0;i2<pl.obs.length;i2++){
+      var o2=pl.obs[i2];
+      if(o2.lane>=0&&Math.abs(o2.z-z)<1.7)st[o2.lane]=true;
+    }
+    return st;
   }
   // ---- coins ----
   // a coin sitting in the same lane and depth as a low obstacle is bait: taking it means a hit
@@ -1663,11 +1682,14 @@ function validPair(p,nx){
   var vMax=speedAt(Math.max(0,-p.z1)+400);
   var R=jumpRange(vMax,JUMP_MAX);
   if(gap+climb*2.2>R*0.8)VALID_RUN.bad.push({k:'gap',z:Math.round(p.z1),gap:Math.round(gap*10)/10,R:Math.round(R*10)/10});
-  var lanesFree=0;
-  for(var L=0;L<3;L++){var blocked=false;
-    for(var o=0;o<p.obs.length;o++)if(p.obs[o].lane===L&&p.obs[o].t==='tank')blocked=true;
-    if(!blocked)lanesFree++;}
-  if(lanesFree===0)VALID_RUN.bad.push({k:'allTanks',z:Math.round(p.z0)});
+  // same depth-based test as validateWorld: three tanks on one roof is fine, three tanks across
+  // the same depth is an impossible row
+  var tk=p.obs.filter(function(o){return o.lane>=0&&o.t==='tank';}).sort(function(a,b){return b.z-a.z;});
+  for(var t1=0;t1<tk.length;t1++){
+    var row={};row[tk[t1].lane]=1;
+    for(var t2=t1+1;t2<tk.length&&Math.abs(tk[t2].z-tk[t1].z)<1.7;t2++)row[tk[t2].lane]=1;
+    if(row[0]&&row[1]&&row[2]){VALID_RUN.bad.push({k:'allTanks',z:Math.round(tk[t1].z)});break;}
+  }
   for(var o2=0;o2<p.obs.length;o2++){
     var ob=p.obs[o2];VALID_RUN.obs++;
     if(ob.t==='bar')VALID_RUN.bars++;if(ob.t==='crate')VALID_RUN.crates++;
@@ -1687,13 +1709,16 @@ function validateWorld(){
     var R=jumpRange(vMax,JUMP_MAX);
     var need=(gap+climb*2.2);
     if(need>R*0.8)bad.push({k:'gap',z:Math.round(p.z1),gap:Math.round(gap*10)/10,need:Math.round(need*10)/10,R:Math.round(R*10)/10});
-    var hard=0,lanesFree=0;
-    for(var L=0;L<3;L++){
-      var blocked=false;
-      for(var o=0;o<p.obs.length;o++)if(p.obs[o].lane===L&&p.obs[o].t==='tank')blocked=true;
-      if(!blocked)lanesFree++;
+    // An impossible row is three lanes blocked AT THE SAME DEPTH, not three tanks somewhere on the
+    // roof. The old check counted any tank in a lane anywhere on the platform, which flagged roofs
+    // that were perfectly clearable: narrowing the roofs only changed how many obstacles landed per
+    // platform, and the false positive fired. This clusters obstacles by depth and checks each row.
+    var tanks=p.obs.filter(function(o){return o.lane>=0&&o.t==='tank';}).sort(function(a,b){return b.z-a.z;});
+    for(var ti=0;ti<tanks.length;ti++){
+      var row={};row[tanks[ti].lane]=1;
+      for(var tj=ti+1;tj<tanks.length&&Math.abs(tanks[tj].z-tanks[ti].z)<1.7;tj++)row[tanks[tj].lane]=1;
+      if(row[0]&&row[1]&&row[2]){bad.push({k:'allTanks',z:Math.round(tanks[ti].z)});break;}
     }
-    if(lanesFree===0)bad.push({k:'allTanks',z:Math.round(p.z0)});
     for(var o2=0;o2<p.obs.length;o2++){
       var ob=p.obs[o2];VALID_COV.obs++;if(ob.t==='bar')VALID_COV.bars++;if(ob.t==='crate')VALID_COV.crates++;
       if(ob.t==='bar'&&(ob.z-p.z1)<BAR_EDGE_MIN-0.5)bad.push({k:'barNearEdge',z:Math.round(ob.z)});
@@ -2241,7 +2266,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0,LASTFRAME_T=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r256 · 22:19';
+var BUILD='r259 · 22:24';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -3601,6 +3626,6 @@ function charTick(dt){
 }
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="1729fd39 178826">r256 · 22:19 · 1729fd39</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="8fd88e97 180683">r259 · 22:24 · 8fd88e97</div>
 </body>
 </html>
