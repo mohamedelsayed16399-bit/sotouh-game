@@ -1582,7 +1582,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r80 · 10:37';
+var BUILD='r81 · 10:56';
 
 function loadGame(){
   try{
@@ -1603,6 +1603,14 @@ function storageBroken(){
 function saveGame(){
   try{localStorage.setItem('sotouh_v1',JSON.stringify(SAVE));}
   catch(e){storageBroken();}         // full, blocked, or a private window: say so instead of losing it silently
+}
+/* coins are earned in memory and were only written to disk at death: a killed tab (an app switch
+   on Android, a reload, a flat battery) threw the whole run's coins away. Save as you go. */
+var lastAutoSave=0;
+function autoSave(now){
+  if(window.__SIM)return;
+  if(now-lastAutoSave<10)return;
+  lastAutoSave=now;saveGame();
 }
 function moneyFlash(kind){
   var e=kind===2?el('hGem'):el('hMoney');
@@ -1682,6 +1690,7 @@ function showRecord(){
 }
 function startGame(){
   P.best0=SAVE.best;P.recHit=false;recT=0;if(el('rec'))el('rec').classList.remove('on');
+  lastAutoSave=0;
   startLoop();
   audioResume();
   setSeedFromClock();
@@ -1987,6 +1996,7 @@ function loop(ts){
       if(recT>0){recT-=dt;if(recT<=0)el('rec').classList.remove('on');}
       if(hintT>0){hintT-=dt;if(hintT<=0)el('hint').classList.remove('on');}
       if(P.dist>SAVE.best)SAVE.best=P.dist;
+      autoSave(GAME_T);
     }
   }else{
     P.phase+=dt*2.2;
@@ -2288,6 +2298,13 @@ function boot(){
   syncHUD();
   showScreen('menu');
   try{var bd=document.getElementById('build');if(bd)bd.textContent=BUILD;console.log('sotouh '+BUILD);}catch(e){}
+  // leaving the page is the moment the run has to be on disk
+  document.addEventListener('visibilitychange',function(){
+    if(document.hidden&&!window.__SIM){try{saveGame();}catch(e){}}
+  },false);
+  window.addEventListener('pagehide',function(){
+    if(!window.__SIM){try{saveGame();}catch(e){}}
+  },false);
   window.__BOOT1=Math.round(performance.now());
   requestAnimationFrame(function(){setTimeout(ready,0);});
 }
@@ -2315,6 +2332,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else boot();
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r80 · 10:37</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r81 · 10:56</div>
 </body>
 </html>
