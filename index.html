@@ -546,6 +546,8 @@ var G=36, JUMP_MIN=8.0, JUMP_MAX=12.9, DOUBLE_ADD=9.4;
 var BAR_EDGE_MIN=10.5;
 // seconds the sky and fog take to blend into the next theme
 var THEME_FADE=1.2;
+// share of gaps that carry a coin arc (tuned against coins per 100m, see test/coins)
+var ARC_CHANCE=0.30;
 
 var THEMES=[ {name:'مغرب',
   skyTop:[44,28,72],skyHor:[255,146,104],sunCol:[255,138,58],sunX:0.74,sunY:0.76,sunSize:0.036,stars:0,
@@ -699,6 +701,17 @@ function ensureWorld(dist){
     var gap=rr(gapMin,gapMax);
     W.plats.push(mkPlatform(last.z1-gap,y,dist));
     validPair(last,W.plats[W.plats.length-1]);
+    // an arc of coins over the gap, on the path a mid-power jump actually takes:
+    // the reward is for jumping, so it sits where the jump goes, not on a straight line above the void.
+    if(gap>2.6&&Math.abs(y-last.y)<1.2&&rnd()<ARC_CHANCE){
+      var arcLane=Math.floor(rnd()*3), vy0=(JUMP_MIN+JUMP_MAX)*0.5;
+      for(var ai=1;ai<=3;ai++){
+        var af=ai/4, at=af*gap/Math.max(v,1);
+        var baseY=last.y+(y-last.y)*af;
+        var hgt=vy0*at-0.5*G*at*at;
+        W.coins.push({x:LANES[arcLane],y:baseY+hgt+0.95,z:last.z1-gap*af,got:false,ph:rnd()*6.28,arc:true});
+      }
+    }
     W.statDirty=true;
   }
   while(W.plats.length>3&&W.plats[0].z1>P.z+2){W.plats.shift();W.statDirty=true;}
@@ -1519,7 +1532,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r52 · 06:57';
+var BUILD='r58 · 07:22';
 
 function loadGame(){
   try{
@@ -2098,6 +2111,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else boot();
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r52 · 06:57</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r58 · 07:22</div>
 </body>
 </html>
