@@ -964,13 +964,13 @@ function updatePlayer(dt){
     P.y+=P.vy*dt;
     var p2=platformAt(P.x,P.z);
     if(p2&&P.vy<=0&&P.y<=p2.y+0.02&&P.y>p2.y-0.9){
-      P.y=p2.y;P.grounded=true;P.jumps=0;P.vy=0;CAM.goodY=P.y+6.2;CAM.goodZ=P.z+10.4;CAM.goodX=CAM.x;CAM.goodTY=P.y+3.0;CAM.goodTZ=P.z-16.0;
+      P.y=p2.y;P.grounded=true;P.jumps=0;P.vy=0;P.lastY=P.y;CAM.goodY=P.y+6.2;CAM.goodZ=P.z+10.4;CAM.goodX=CAM.x;CAM.goodTY=P.y+3.0;CAM.goodTZ=P.z-16.0;
       if(P.wantSlide){P.slide=0.8;P.wantSlide=false;}
       CAM.shake=Math.min(1,0.35+0.5*Math.min(1,P.vy*-0.05+0.2));CAM.shakeT=0.18;
       sLand();dust(P.x,P.y,P.z,6);
     }
   }
-  if(P.y<-30){die('سقطت');return;}
+  if(P.y<(P.lastY!==undefined?P.lastY-7.5:-30)||P.y<-30){die('سقطت');return;}
   if(P.slide>0){P.slide-=dt;if(P.slide<0)P.slide=0;}
   // obstacles
   var hb=playerH(),pb=0.42;
@@ -1349,7 +1349,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r16 · 04:51';
+var BUILD='r17 · 04:56';
 
 function loadGame(){
   try{
@@ -1900,6 +1900,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else boot();
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r16 · 04:51</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r17 · 04:56</div>
 </body>
 </html>
