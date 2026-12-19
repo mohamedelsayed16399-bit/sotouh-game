@@ -34,6 +34,11 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;opacity:0;
 #combo{position:absolute;top:46%;left:50%;transform:translate(-50%,-50%) scale(.6);opacity:0;
   color:#ffd76a;font-weight:800;font-size:26px;text-shadow:0 3px 12px rgba(0,0,0,.6);transition:opacity .2s,transform .2s}
 #combo.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#rec{position:absolute;top:13.5%;left:50%;transform:translate(-50%,-50%) scale(.7);opacity:0;white-space:nowrap;
+  color:#fff3c4;font-weight:900;font-size:16px;letter-spacing:.5px;padding:6px 14px;border-radius:12px;
+  background:linear-gradient(180deg,rgba(255,171,61,.92),rgba(214,110,20,.92));
+  box-shadow:0 6px 18px rgba(255,140,30,.45);transition:opacity .18s,transform .18s;pointer-events:none}
+#rec.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
 /* ---------- controls ---------- */
 #ctrls{opacity:0;transition:opacity .3s}
 #ctrls.on{opacity:1}
@@ -105,6 +110,7 @@ h1{font-size:44px;font-weight:900;color:#ffe9a8;letter-spacing:2px;
       <div class="pill" id="hDist"><b id="dist">0</b><span>متر</span></div>
       <div id="hBest">أحسن مسافة: <span id="best">0</span> م</div>
       <div id="combo"></div>
+      <div id="rec">رقم قياسي!</div>
     </div>
     <div id="ctrls">
       <div id="spring"><i></i></div>
@@ -1235,6 +1241,8 @@ function updatePlayer(dt){
   }
   if(W.themeFade<1)W.themeFade=Math.min(1,W.themeFade+dt/THEME_FADE);
   ensureWorld(P.dist);
+  // the moment you pass your own record, once per run: this run just became your best one
+  if(!P.recHit&&P.best0>=50&&P.dist>P.best0){P.recHit=true;showRecord();}
 }
 function hit(ob){
   P.hitInfo={t:ob.t,z:Math.round(ob.z*10)/10,lane:ob.lane,h:ob.h||ob.yb,py:Math.round(P.y*100)/100,pz:Math.round(P.z*10)/10};
@@ -1494,6 +1502,7 @@ function sDie(){tone(300,0.5,'sawtooth',0.2,null,70);noise(0.4,0.2,'lowpass',140
 function sShield(){tone(760,0.18,'sine',0.2,null,1200);tone(1140,0.2,'sine',0.12,null,1600,0.06);}
 function sSwoosh(){noise(0.09,0.09,'bandpass',900,2000);}
 function sWhoosh(){noise(0.5,0.12,'bandpass',300,1800);}
+function sRecord(){tone(660,0.12,'triangle',0.16);tone(880,0.12,'triangle',0.15,null,1400,0.02);tone(1320,0.22,'triangle',0.13,null,1900,0.12);}
 function sClick(){tone(660,0.06,'square',0.1,null,880);}
 function sBuy(){tone(520,0.1,'square',0.12);tone(780,0.12,'square',0.1,null,900,0.07);tone(1040,0.14,'square',0.08,null,1100,0.14);}
 
@@ -1556,9 +1565,9 @@ var JUMPLOG=[];
 var TRACE=[];
 var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
-var moneyFlashT=0,comboT=0,hintT=0;
+var moneyFlashT=0,comboT=0,hintT=0,recT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r70 · 09:34';
+var BUILD='r75 · 09:50';
 
 function loadGame(){
   try{
@@ -1641,7 +1650,12 @@ function showScreen(id){
   });
   if(!id)['menu','shop','over'].forEach(function(s){el(s).classList.add('hide');});
 }
+function showRecord(){
+  var r=el('rec');r.textContent='رقم قياسي! '+Math.floor(P.best0)+' م';r.classList.add('on');recT=2.0;
+  try{sRecord();}catch(e){}
+}
 function startGame(){
+  P.best0=SAVE.best;P.recHit=false;recT=0;if(el('rec'))el('rec').classList.remove('on');
   startLoop();
   audioResume();
   setSeedFromClock();
@@ -1910,11 +1924,12 @@ function perfTick(raw){
   else{perfShow.fps+=(tgt.fps-perfShow.fps)*0.35;perfShow.p5+=(tgt.p5-perfShow.p5)*0.35;perfShow.ms+=(tgt.ms-perfShow.ms)*0.35;}
   if(!perfEl){
     perfEl=document.createElement('div');
-    perfEl.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:6px;z-index:70;background:rgba(8,10,16,.82);color:#fff;font:700 15px/1.4 monospace;padding:6px 12px;border-radius:10px;text-align:center;pointer-events:none;letter-spacing:.3px;direction:ltr';
+    // one thin line in the left corner under the HUD: readable on a phone, and out of the track
+    perfEl.style.cssText='position:fixed;left:6px;top:128px;z-index:70;background:rgba(8,10,16,.45);color:#cfe0ff;font:600 10px/1.2 monospace;padding:2px 5px;border-radius:5px;pointer-events:none;white-space:nowrap;direction:ltr';
     document.body.appendChild(perfEl);
   }
-  perfEl.textContent='fps '+Math.round(perfShow.fps)+'  p5 '+Math.round(perfShow.p5)+'  '+Math.round(perfShow.ms)+'ms  '
-    +FRAME_STATS.calls+' dc '+Math.round(FRAME_STATS.verts/1000)+'k v  '+cv.width+'\u00d7'+cv.height+' @'+(window.devicePixelRatio||1).toFixed(2)+'x';
+  perfEl.textContent='fps '+Math.round(perfShow.fps)+' p5 '+Math.round(perfShow.p5)+' '+Math.round(perfShow.ms)+'ms · '
+    +FRAME_STATS.calls+'dc '+Math.round(FRAME_STATS.verts/1000)+'kv · '+cv.width+'\u00d7'+cv.height;
 }
 
 /* ---------- loop ---------- */
@@ -1943,6 +1958,7 @@ function loop(ts){
       syncHUD();
       if(moneyFlashT>0)moneyFlashT-=dt;
       if(comboT>0){comboT-=dt;if(comboT<=0)el('combo').classList.remove('on');}
+      if(recT>0){recT-=dt;if(recT<=0)el('rec').classList.remove('on');}
       if(hintT>0){hintT-=dt;if(hintT<=0)el('hint').classList.remove('on');}
       if(P.dist>SAVE.best)SAVE.best=P.dist;
     }
@@ -2273,6 +2289,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else boot();
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r70 · 09:34</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r75 · 09:50</div>
 </body>
 </html>
