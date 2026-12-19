@@ -1534,7 +1534,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r62 · 08:18';
+var BUILD='r63 · 08:19';
 
 function loadGame(){
   try{
@@ -1677,9 +1677,18 @@ function onDeath(){
       el('oBestL').textContent='أحسنك القديم';
       el('oMsg').textContent='رقم قياسي جديد! كسرت '+prevBest+' متر.';
     }else{
+      // the best distance is already a number on this card, so this line has to say something else
       el('oBest').textContent=Math.floor(SAVE.best);
       el('oBestL').textContent='أحسن';
-      el('oMsg').textContent='أحسن مسافة عندك '+Math.floor(SAVE.best)+' متر. جرّب تاني.';
+      var left=Math.floor(SAVE.best)-d;
+      if(left===0){
+        el('oMsg').textContent='نفس رقمك بالظبط — '+d+' متر، لا زيادة ولا نقص.';
+      }else if(left<=50){
+        el('oMsg').textContent='فاضل '+left+' متر على رقمك. قريب.';
+      }else{
+        var pct=Math.round(d/Math.max(1,Math.floor(SAVE.best))*100);
+        el('oMsg').textContent='وصلت '+pct+'% من رقمك — فاضل '+left+' متر.';
+      }
     }
     updateReviveBtn();
     showScreen('over');syncHUD();
@@ -2205,6 +2214,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else boot();
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r62 · 08:18</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r63 · 08:19</div>
 </body>
 </html>
