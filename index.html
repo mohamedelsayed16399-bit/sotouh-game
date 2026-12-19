@@ -238,6 +238,8 @@ var progSkyTex,skyTexU={},skyBakeKey='',skyBakeCount=0;
 // only one draw call either way - the fade is a mix() inside the same fullscreen quad.
 var skySlots=[{tex:null,fbo:null},{tex:null,fbo:null}],skyCur=0;
 var FOGOV={fogCol:[0,0,0],fogS:98,fogE:245};
+// per-frame GPU cost, counted where the draws happen so the ?perf=1 panel shows real numbers
+var FRAME_STATS={calls:0,verts:0};
 var SKY_TEX_FS=[
 'precision mediump float;varying vec2 vUv;',
 'uniform sampler2D uSky;uniform sampler2D uPrev;uniform float uFade;',
@@ -521,6 +523,7 @@ function drawSky(th){
   gl.uniform1f(skyTexU.uStars,f*(th.stars||0)+(1-f)*(pth.stars||0));
   gl.uniform1f(skyTexU.uTime,GAME_T);
   gl.drawArrays(gl.TRIANGLES,0,6);
+  FRAME_STATS.calls++;FRAME_STATS.verts+=6;
   gl.activeTexture(gl.TEXTURE0);
   gl.enable(gl.DEPTH_TEST);
 }
@@ -538,6 +541,7 @@ function drawBatch(arr,count,buf,mvp,campos,th){
   gl.uniform1f(U.uFogS,FOGOV.fogS);gl.uniform1f(U.uFogE,FOGOV.fogE);
   gl.uniform3fv(U.uFogCol,FOGOV.fogCol);gl.uniform1f(U.uTint,1);
   gl.drawArrays(gl.TRIANGLES,0,count);
+  FRAME_STATS.calls++;FRAME_STATS.verts+=count;
 }
 /* ================= world / track ================= */
 var LANES=[-2.35,0,2.35];
@@ -1535,7 +1539,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r64 · 08:22';
+var BUILD='r65 · 08:26';
 
 function loadGame(){
   try{
@@ -1803,6 +1807,7 @@ function setSeedFromClock(){
   RNG=mulberry32((Date.now()&0x7fffffff)>>>0);
 }
 function render(){
+  FRAME_STATS.calls=0;FRAME_STATS.verts=0;
   var th=THEMES[W.themeIdx];
   // fog follows the same crossfade as the sky, otherwise the horizon cuts while the sky blends
   var tf=(W.themeFade===undefined)?1:W.themeFade;
@@ -1877,7 +1882,8 @@ function perfTick(raw){
     perfEl.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:6px;z-index:70;background:rgba(8,10,16,.82);color:#fff;font:700 15px/1.4 monospace;padding:6px 12px;border-radius:10px;text-align:center;pointer-events:none;letter-spacing:.3px;direction:ltr';
     document.body.appendChild(perfEl);
   }
-  perfEl.textContent='fps '+Math.round(perfShow.fps)+'  p5 '+Math.round(perfShow.p5)+'  '+Math.round(perfShow.ms)+'ms  '+cv.width+'\u00d7'+cv.height+' @'+(window.devicePixelRatio||1).toFixed(2)+'x';
+  perfEl.textContent='fps '+Math.round(perfShow.fps)+'  p5 '+Math.round(perfShow.p5)+'  '+Math.round(perfShow.ms)+'ms  '
+    +FRAME_STATS.calls+' dc '+Math.round(FRAME_STATS.verts/1000)+'k v  '+cv.width+'\u00d7'+cv.height+' @'+(window.devicePixelRatio||1).toFixed(2)+'x';
 }
 
 /* ---------- loop ---------- */
@@ -2217,6 +2223,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else boot();
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r64 · 08:22</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r65 · 08:26</div>
 </body>
 </html>
