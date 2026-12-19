@@ -193,8 +193,11 @@ var SKY_FS=[
 'vec3 c=mix(hor,top,pow(clamp(vUv.y,0.0,1.0),0.85));',
 'float d=length(vec2((vUv.x-uSunP.x)*uAspect,vUv.y-uSunP.y));',
 'float g=exp(-d*d*5.0/max(uSunS,0.001))*0.28;',
+'float wide=exp(-d*d/(0.42*0.42)*1.7);',
 'float sb=max(max(c.r,c.g),c.b);float sk=clamp(1.18-sb,0.28,1.0);',
 'c+=sun*g*sk;',
+'c+=sun*wide*0.34*sk;',                                  // wide warm wash: the sun lights the sky
+'c+=vec3(1.0,0.97,0.88)*smoothstep(uSunS*0.60,uSunS*0.14,d)*0.60*sk;',   // hot core: the sun is the brightest thing on screen
 'c+=sun*smoothstep(uSunS*0.9,uSunS*0.55,d)*0.45*sk;',
 'if(uStars>0.5){vec2 gq=floor(vUv*vec2(150.0,190.0));float h=hash(gq);',
 'float tw=0.55+0.45*sin(uTime*2.0+h*40.0);',
@@ -607,8 +610,8 @@ function drawPlatform(p,th){
   // near edge lip
   box(0,p.y+0.10,p.z0-0.12,x1-x0,0.2,0.24,th.floor[1],0.85);
   // ---- gap readability: lit top edge lines so an edge never looks like the void ----
-  plate(x0,x1,p.z0-0.26,p.z0-0.02,p.y+0.205,[236,233,226],1.0);
-  plate(x0,x1,p.z1+0.02,p.z1+0.24,p.y+0.405,[236,233,226],1.0);
+  plate(x0,x1,p.z0-0.26,p.z0-0.02,p.y+0.205,[210,206,198],1.0);
+  plate(x0,x1,p.z1+0.02,p.z1+0.24,p.y+0.405,[210,206,198],1.0);
   // props
   for(var q=0;q<p.props.length;q++){
     var pr=p.props[q];
