@@ -1675,7 +1675,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r135 · 14:29';
+var BUILD='r139 · 14:35';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -2334,6 +2334,27 @@ function handPower(){var u=rnd();return Math.max(0.35,Math.min(1,0.35+0.65*(1-Ma
 function aiStep(dt){
   if(!P.alive)return;
   var v=speedAt(P.dist)*speedMul();
+  // the bot never spent the second jump (1 air jump in 304): teach it the one case that matters.
+  // Airborne, second jump in hand, falling, and the current arc lands before the next roof starts.
+  if(upVal('dj')>0&&!P.grounded&&P.jumps<2&&P.vy<0){
+    var next=null;
+    for(var pi=0;pi<W.plats.length;pi++){
+      var pl2=W.plats[pi];
+      if(pl2.z1<P.z-0.05&&(!next||pl2.z1>next.z1))next=pl2;
+    }
+    if(next){
+      var dy=P.y-next.y,need=false;
+      if(dy<=0){
+        need=true;                                   // already below the roof you have to reach
+      }else{
+        var disc=P.vy*P.vy+2*G*dy;
+        var tLand=(-P.vy+Math.sqrt(Math.max(0,disc)))/G;   // vy is negative: time to fall to that roof
+        var zLand=P.z-v*tLand;
+        if(zLand>next.z0+0.4)need=true;              // would still be over the gap: spend it
+      }
+      if(need)doJump(0.95);
+    }
+  }
   AIDEC.cool-=dt||0.016;
   AIDEC.f++;
   if(!AIDEC.act||AIDEC.f%4===0){
@@ -2537,6 +2558,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else boot();
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:12px/1.2 monospace;color:rgba(255,255,255,.62);pointer-events:none;z-index:50">r135 · 14:29</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:12px/1.2 monospace;color:rgba(255,255,255,.62);pointer-events:none;z-index:50">r139 · 14:35</div>
 </body>
 </html>
