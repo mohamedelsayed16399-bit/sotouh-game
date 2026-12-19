@@ -1841,7 +1841,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r190 · 17:25';
+var BUILD='r195 · 17:34';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -2285,8 +2285,17 @@ function render(){
   gl.clearColor(FOGOV.fogCol[0]/255,FOGOV.fogCol[1]/255,FOGOV.fogCol[2]/255,1);
   gl.clear((window.__NOCLEAR?0:gl.COLOR_BUFFER_BIT)|gl.DEPTH_BUFFER_BIT);
   drawSky(th);
-  gl.useProgram(prog);
   if(W.statDirty){buildStatic();W.statDirty=false;STATIC_DIRTY=true;}
+  if(THREE_ON&&T3.ready){
+    // stage-1 port: the same batches go through Three, and the real sun draws the shadow,
+    // so the painted shadow quad is skipped here instead of doubling the real one
+    resetDyn();
+    drawPlayer();
+    drawCoins(GAME_T);
+    drawParts();
+    threeRender(ex,ey,ez,tx,ty,tz);
+  }else{
+  gl.useProgram(prog);
   drawBatch(vbuf,vn,gbuf,mvp,camPos,th,true);
   resetDyn();
   drawShadow();
@@ -2294,6 +2303,7 @@ function render(){
   drawCoins(GAME_T);
   drawParts();
   drawBatch(vbuf2,vn2,g2buf,mvp,camPos,th);
+  }
   if(!CV_SHOWN){CV_SHOWN=true;try{cv.style.opacity=1;}catch(e){}}   // first frame is up: fade the 3D in
 }
 
@@ -2753,8 +2763,117 @@ function finishBoot(){
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);
 else boot();
+/* ================= Three.js port · stage 1 (?three=1) =================
+   Same geometry, same per-face colours, same camera: the only difference is that
+   a real DirectionalLight with a shadow map replaces the baked colour shading.
+   The old renderer stays the default until this path passes its visual gate. */
+var THREE_ON=/[?&]three=1/.test(location.search);
+var T3={ready:false,ren:null,scene:null,cam:null,smesh:null,dmesh:null,light:null,fog:null,tried:false};
+
+function threeLoad(){
+  if(!THREE_ON||T3.tried)return;
+  T3.tried=true;
+  var s=document.createElement('script');
+  s.src='vendor/three.min.js';
+  s.onload=function(){try{threeInit();}catch(e){console.warn('three init failed',e);}};
+  s.onerror=function(){console.warn('three.min.js did not load');};
+  document.head.appendChild(s);
+}
+
+function threeInit(){
+  if(T3.ready||!window.THREE)return;
+  var R=new THREE.WebGLRenderer({canvas:cv,context:gl,antialias:true});
+  R.setPixelRatio(1);                       // resizeGL() already applied the dpr to the canvas
+  R.setSize(cv.width,cv.height,false);
+  T3.w=cv.width;T3.h=cv.height;
+  R.autoClear=false;
+  // the vertex colours are already display values: no extra gamma on the way out
+  if('outputColorSpace' in R)R.outputColorSpace=THREE.LinearSRGBColorSpace;
+  else if('outputEncoding' in R)R.outputEncoding=THREE.LinearEncoding;                        // the old sky pass owns the colour buffer
+  R.shadowMap.enabled=true;
+  R.shadowMap.type=THREE.PCFSoftShadowMap;
+
+  var sc=new THREE.Scene();
+  sc.fog=new THREE.Fog(0xffffff,FOGOV.fogS,FOGOV.fogE);
+
+  var cam=new THREE.PerspectiveCamera(CAM.fov,1,0.1,240);
+
+  // sky bounce from above, roof bounce from below: no face is ever pure black
+  sc.add(new THREE.HemisphereLight(0xffffff,0x707070,0.55));
+
+  var sun=new THREE.DirectionalLight(0xfff4e2,0.95);
+  sun.castShadow=true;
+  sun.shadow.mapSize.set(1024,1024);
+  var oc=sun.shadow.camera;
+  oc.left=-15;oc.right=15;oc.top=15;oc.bottom=-15;oc.near=1;oc.far=80;oc.updateProjectionMatrix();
+  sun.shadow.bias=-0.0008;
+  sun.shadow.normalBias=0.05;
+  sc.add(sun);sc.add(sun.target);
+
+  var mat=new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true,side:THREE.DoubleSide});
+  var sm=new THREE.Mesh(new THREE.BufferGeometry(),mat);
+  sm.frustumCulled=false;sm.castShadow=true;sm.receiveShadow=true;sc.add(sm);
+  var dm=new THREE.Mesh(new THREE.BufferGeometry(),mat);
+  dm.frustumCulled=false;dm.castShadow=true;dm.receiveShadow=true;sc.add(dm);
+
+  T3.ready=true;T3.ren=R;T3.scene=sc;T3.cam=cam;T3.smesh=sm;T3.dmesh=dm;T3.light=sun;T3.fog=sc.fog;
+}
+
+// copy one 7-float batch (x,y,z, r,g,b, a) into a Three geometry
+function t3set(mesh,arr,count,fresh){
+  if(count<3){mesh.visible=false;return;}
+  count-=count%3;
+  var g=mesh.geometry;
+  var pos=g.getAttribute('position'),col=g.getAttribute('color');
+  if(fresh||!pos||pos.count<count){
+    pos=new THREE.BufferAttribute(new Float32Array(count*3),3);
+    col=new THREE.BufferAttribute(new Float32Array(count*3),3);
+    g.setAttribute('position',pos);
+    g.setAttribute('color',col);
+    g.setAttribute('normal',new THREE.BufferAttribute(new Float32Array(count*3),3));
+  }
+  var pa=pos.array,ca=col.array,i,j;
+  for(i=0,j=0;i<count;i++,j+=7){
+    pa[i*3]=arr[j];pa[i*3+1]=arr[j+1];pa[i*3+2]=arr[j+2];
+    ca[i*3]=arr[j+3]*0.0039215686;ca[i*3+1]=arr[j+4]*0.0039215686;ca[i*3+2]=arr[j+5]*0.0039215686;
+  }
+  pos.needsUpdate=true;col.needsUpdate=true;
+  g.setDrawRange(0,count);
+  g.computeVertexNormals();                 // flatShading still does the real per-face work
+  g.computeBoundingSphere();
+  mesh.visible=true;
+}
+
+function threeRender(ex,ey,ez,tx,ty,tz){
+  if(!T3.ready)return false;
+  var R=T3.ren,cam=T3.cam;
+  // domElement IS the canvas, so compare against the size we last handed Three
+  if(T3.w!==cv.width||T3.h!==cv.height){T3.w=cv.width;T3.h=cv.height;R.setSize(T3.w,T3.h,false);}
+  if(STATIC_DIRTY){t3set(T3.smesh,vbuf,vn,true);STATIC_DIRTY=false;}
+  t3set(T3.dmesh,vbuf2,vn2,false);
+  cam.fov=CAM.fov;cam.aspect=cv.width/Math.max(1,cv.height);cam.updateProjectionMatrix();
+  cam.position.set(ex,ey,ez);cam.up.set(0,1,0);cam.lookAt(tx,ty,tz);
+  var f=T3.fog;
+  f.color.setRGB(FOGOV.fogCol[0]/255,FOGOV.fogCol[1]/255,FOGOV.fogCol[2]/255);
+  f.near=FOGOV.fogS;f.far=FOGOV.fogE;
+  // the sun follows the player so the 1024 map stays tight enough to see a shadow
+  var L=T3.light;
+  L.target.position.set(P.x,P.y+1,P.z);
+  L.position.set(P.x-8,P.y+15,P.z+6);
+  L.target.updateMatrixWorld();
+  // the sky pass leaves DEPTH_TEST off and BLEND on: force the state Three expects
+  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.depthMask(true);
+  gl.disable(gl.BLEND);gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);
+  gl.clear(gl.DEPTH_BUFFER_BIT);
+  if(R.resetState)R.resetState();
+  R.render(T3.scene,cam);
+  FRAME_STATS.calls+=2;FRAME_STATS.verts+=vn+vn2;
+  return true;
+}
+
+threeLoad();
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="4efcbb2f 132790">r190 · 17:25 · 4efcbb2f</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="f28dc1a3 138004">r195 · 17:34 · f28dc1a3</div>
 </body>
 </html>
