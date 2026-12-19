@@ -1365,7 +1365,7 @@ function onDeath(){
     el('overTitle').textContent=P.deathReason==='سقطت'?'وقعت من السطح':'خبطت في حاجة';
     el('oDist').textContent=d;el('oMoney').textContent=SAVE.money;
     if(isBest){
-      el('oBest').textContent=prevBest;
+      el('oBest').textContent=prevBest>0?prevBest:'—';
       el('oBestL').textContent='أحسنك القديم';
       el('oMsg').textContent=prevBest>0?('رقم قياسي جديد! كسرت '+prevBest+' متر.'):'أول جولة ليك — رقم قياسي جديد!';
     }else{
