@@ -316,6 +316,15 @@ function bill(x,y,z,w,h,col,l,rot,alpha){
   quad(p0,p1,p2,p3,col,l||1,true,alpha);
   FLAT=0;
 }
+function gdisc(cx,cy,cz,rx,rz,col,alpha,seg){
+  seg=seg||18;
+  for(var i=0;i<seg;i++){
+    var a0=i/seg*6.28318,a1=(i+1)/seg*6.28318;
+    vn2=addTri(vbuf2,vn2,[cx,cy,cz],
+      [cx+Math.cos(a1)*rx,cy,cz+Math.sin(a1)*rz],
+      [cx+Math.cos(a0)*rx,cy,cz+Math.sin(a0)*rz],col,1.0,alpha);
+  }
+}
 function disc(x,y,z,rx,ry,col,l,alpha){
   var seg=9,cr=camRight,cu=camUp;
   FLAT=1;
@@ -631,13 +640,15 @@ function drawPlatform(p,th){
       box(ob.w/2,p.y+1.1,ob.z,0.14,1.0,0.14,[120,120,128],1.0);
     }else if(ob.t==='crate'){
       var cc2=[[150,104,66],[132,88,54]];
+      plate(-3.6,3.6,ob.z-ob.d*0.9,ob.z+ob.d*0.9,p.y+0.012,[58,48,46],1.0,true,0.45);
       for(var k2=0;k2<4;k2++)box(-2.7+k2*1.8,p.y+ob.h/2,ob.z,1.7,ob.h,ob.d,cc2[k2%2],1.0);
     }else if(ob.t==='tank'){
       cyl(LANES[ob.lane],p.y,ob.z,0.82,1.9,8,ob.col,1.0);
       box(LANES[ob.lane],p.y+1.92,ob.z,0.9,0.1,0.9,[90,94,104],1.0);
-    }else if(ob.t==='dish'){
-      box(LANES[ob.lane],p.y+0.28,ob.z,0.55,0.56,0.55,[120,124,132],1.0);
-      cyl(LANES[ob.lane],p.y+0.56,ob.z,0.62,0.14,8,ob.col,1.1);
+    }else if(ob.t==='dish'){ // satellite dish: grey post + a light tilted plate
+      box(LANES[ob.lane],p.y+0.26,ob.z,0.22,0.52,0.22,[104,108,116],1.0);
+      rbox(LANES[ob.lane],p.y+0.66,ob.z,1.05,0.12,1.05,-0.62,0,[208,210,212],1);
+      box(LANES[ob.lane],p.y+0.52,ob.z+0.16,0.09,0.09,0.09,[88,92,100],1.0);
     }else{ // ac
       box(LANES[ob.lane],p.y+ob.h/2,ob.z,ob.w,ob.h,ob.d,ob.col,1.0);
       box(LANES[ob.lane],p.y+ob.h/2,ob.z+ob.d/2+0.02,ob.w*0.7,ob.h*0.55,0.05,[74,78,86],0.9);
@@ -1099,9 +1110,13 @@ function drawShadow(){
   var gy=pl?pl.y:null;
   if(gy===null)return;
   var h=Math.max(0,P.y-gy);
-  var a=Math.max(0.10,0.42-h*0.09);
-  var sz=1.05-Math.min(h*0.09,0.45);
-  plate(P.x-sz*0.5,P.x+sz*0.5,P.z-sz*0.42,P.z+sz*0.42,gy+0.035,[22,14,28],1.0,true,a);
+  var k=Math.min(1,h/3.2);                 // 0 = on the roof, 1 = high in the air
+  var r=0.55-0.30*k;                       // ellipse shrinks as he rises
+  var a=0.36-0.26*k;                       // and fades
+  var y=gy+0.028;
+  gdisc(P.x,y,      P.z,r*1.15,r*0.88,[16,10,22],a*0.30,20);   // soft outer falloff
+  gdisc(P.x,y+0.006,P.z,r*0.86,r*0.64,[16,10,22],a*0.55,20);   // mid
+  gdisc(P.x,y+0.012,P.z,r*0.54,r*0.40,[16,10,22],a,20);        // core: sharpest when low
 }
 function drawCoins(t){
   for(var i=0;i<W.coins.length;i++){
