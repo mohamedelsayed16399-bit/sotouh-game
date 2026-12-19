@@ -571,8 +571,8 @@ function drawPlatform(p,th){
     box(bx0+0.15,p.y+0.82,edgeZ+0.05,0.95,0.5,0.7,[160,124,82],1.0);
     box(bx0+1.3,p.y+0.24,edgeZ,0.9,0.48,0.7,[168,132,88],1.0);
   }else if(ek===2){ // barrels
-    cyl(x0+1.4,p.y,edgeZ,0.34,0.9,10,[62,110,168],1.0,[40,80,130]);
-    cyl(x0+2.3,p.y,edgeZ,0.34,0.9,10,[186,92,54],1.0,[150,70,40]);
+    cyl(x0+1.4,p.y,edgeZ,0.34,0.9,10,[96,118,146],1.0,[74,92,116]);
+    cyl(x0+2.3,p.y,edgeZ,0.34,0.9,10,[152,104,84],1.0,[124,84,66]);
   }else{ // plastic chairs + a small wall
     box(x0+1.5,p.y+0.24,edgeZ,0.55,0.48,0.5,[210,208,200],1.0);
     box(x0+2.3,p.y+0.24,edgeZ,0.55,0.48,0.5,[196,86,72],1.0);
@@ -581,6 +581,9 @@ function drawPlatform(p,th){
   drawUnderBuilding(p,th);
   // near edge lip
   box(0,p.y+0.10,p.z0-0.12,x1-x0,0.2,0.24,th.floor[1],0.85);
+  // ---- gap readability: lit top edge lines so an edge never looks like the void ----
+  plate(x0,x1,p.z0-0.26,p.z0-0.02,p.y+0.205,[236,233,226],1.0);
+  plate(x0,x1,p.z1+0.02,p.z1+0.24,p.y+0.405,[236,233,226],1.0);
   // props
   for(var q=0;q<p.props.length;q++){
     var pr=p.props[q];
@@ -676,7 +679,7 @@ function drawUnderBuilding(p,th){
   var fc2=shade(fc,0.87);
   fc=shade(fc,0.80);
   var zf=p.z1+inset,zb=p.z0-inset;
-  wallZ(x0,x1,bot,top,zf,fc,1.0);
+  wallZ(x0,x1,bot,top,zf,shade(fc,0.42),1.0);
   wallZ(x0,x1,bot,top,zb,fc2,0.9);
   // near face (what the player's camera sees under the roof): windows, balcony slabs, AC boxes
   var wc2=th.stars?[255,214,120]:[54,48,58];
@@ -954,12 +957,18 @@ function die(reason){
   if(!P.alive)return;
   P.alive=false;P.deathReason=reason;
   CAM.shake=1.1;CAM.shakeT=0.5;
+  var fell=(CAM.goodY!==undefined&&P.y<CAM.goodY-5);
+  if(fell){                       // fall death: freeze where the falling camera already is, keep the body in frame
+    CAM.deathX=CAM.x;CAM.deathY=CAM.y;CAM.deathZ=CAM.z;
+    CAM.deathTX=P.x;CAM.deathTY=P.y+0.9;CAM.deathTZ=P.z;
+  }else{
   CAM.deathX=(CAM.goodX!==undefined)?CAM.goodX:CAM.x;
   CAM.deathY=(CAM.goodY!==undefined)?CAM.goodY+1.1:Math.max(CAM.y,P.y+7.0);
   CAM.deathZ=(CAM.goodZ!==undefined)?CAM.goodZ+2.2:CAM.z;
   CAM.deathTX=(CAM.goodX!==undefined)?P.x*0.24:CAM.deathX;
   CAM.deathTY=(CAM.goodTY!==undefined)?CAM.goodTY:P.y+0.2;
   CAM.deathTZ=(CAM.goodTZ!==undefined)?CAM.goodTZ:P.z-11.0;
+  }
   onDeath();
   try{sDie();}catch(e){}
   try{spark(P.x,P.y+0.9,P.z,[255,140,80],18);}catch(e){}
@@ -1006,7 +1015,7 @@ function rbox(px,py,pz,sx,sy,sz,ax,az,col,drop){
   draw(hx,hy,hz,col);
 }
 
-var CAP=[238,234,226],SKIN=[232,186,148],SKIN2=[206,158,120],HOOD=[236,122,38],HOOD2=[198,92,24],JEANS=[48,80,146],SHOE=[32,30,40],HAIR=[36,28,30];
+var CAP=[222,218,210],SKIN=[232,186,148],SKIN2=[206,158,120],HOOD=[236,122,38],HOOD2=[198,92,24],JEANS=[48,80,146],SHOE=[64,60,72],HAIR=[36,28,30];
 function drawPlayer(){
   var sliding=P.slide>0;
   var ph=P.phase;
@@ -1028,8 +1037,12 @@ function drawPlayer(){
   var lA=sw*0.85, lB=sw2*0.85;
   rbox(x-0.17,hipY,z,0.26,0.62,0.28,lA,0,JEANS);
   rbox(x+0.17,hipY,z,0.26,0.62,0.28,lB,0,JEANS);
-  rbox(x-0.17,hipY-0.62*Math.cos(lA),z-0.62*Math.sin(lA)-0.07,0.27,0.15,0.42,lA,0,SHOE);
-  rbox(x+0.17,hipY-0.62*Math.cos(lB),z-0.62*Math.sin(lB)-0.07,0.27,0.15,0.42,lB,0,SHOE);
+  var fyA=hipY-0.62*Math.cos(lA), fzA=z-0.62*Math.sin(lA)-0.07;
+  var fyB=hipY-0.62*Math.cos(lB), fzB=z-0.62*Math.sin(lB)-0.07;
+  rbox(x-0.17,fyA+0.11,fzA,0.32,0.20,0.28,0,0,SHOE,1);
+  rbox(x+0.17,fyB+0.11,fzB,0.32,0.20,0.28,0,0,SHOE,1);
+  rbox(x-0.17,fyA+0.02,fzA,0.34,0.07,0.30,0,0,[218,216,208],1);
+  rbox(x+0.17,fyB+0.02,fzB,0.34,0.07,0.30,0,0,[218,216,208],1);
   // ---- torso: wide chest + waist band + shoulders + hood on the back ----
   rbox(x,baseY+1.34,z,0.62,0.62,0.40,0,0,HOOD);
   rbox(x,baseY+0.76,z,0.58,0.18,0.38,0,0,HOOD2);
@@ -1044,18 +1057,18 @@ function drawPlayer(){
     rbox(sx0,sy0,z,0.22,ua,0.23,ang,splay,HOOD2);
     var ey=sy0+dy*ua*0.82, ez=z+dz*ua*0.82;
     rbox(sx0+side*0.04,ey,ez,0.20,fa,0.21,ang*1.1,splay,SKIN2);
-    var wy=ey+dy*fa*0.92, wz=ez+dz*fa*0.92;
-    rbox(sx0+side*0.06,wy,wz,0.19,hd,0.20,ang*1.1,splay,SKIN);
+    var wy=ey+dy*fa*0.78, wz=ez+dz*fa*0.78;
+    rbox(sx0+side*0.05,wy,wz,0.20,hd,0.21,ang*1.1,splay,SKIN);
   }
   arm(-1,-sw*0.6);
   arm( 1,-sw2*0.6);
   // ---- neck + head + cap + hair + ears ----
-  rbox(x,baseY+1.50,z,0.18,0.12,0.18,0,0,SKIN2);
+  rbox(x,baseY+1.52,z,0.20,0.16,0.20,0,0,SKIN2,1);
   rbox(x,baseY+1.94,z,0.44,0.44,0.42,0,0,SKIN);
-  rbox(x,baseY+2.06,z+0.01,0.50,0.16,0.50,0,0,CAP);
-  rbox(x,baseY+1.99,z-0.26,0.50,0.08,0.14,0,0,CAP);
-  rbox(x,baseY+1.93,z+0.22,0.48,0.22,0.08,0,0,CAP);
-  rbox(x,baseY+1.79,z+0.235,0.42,0.07,0.05,0,0,HAIR);
+  rbox(x,baseY+2.07,z+0.01,0.44,0.15,0.46,0,0,CAP);
+  rbox(x,baseY+2.00,z-0.25,0.46,0.07,0.12,0,0,CAP);
+  rbox(x,baseY+1.94,z+0.21,0.42,0.20,0.07,0,0,CAP);
+  rbox(x,baseY+1.80,z+0.225,0.38,0.07,0.05,0,0,[52,44,44],1);
   rbox(x-0.22,baseY+1.88,z+0.02,0.06,0.16,0.18,0,0,SKIN2,1);
   rbox(x+0.22,baseY+1.88,z+0.02,0.06,0.16,0.18,0,0,SKIN2,1);
   // ---- face (front = -z), no outline on small features ----
@@ -1113,15 +1126,17 @@ function updateCamera(dt){
     if(CAM.shake>0)CAM.shake=Math.max(0,CAM.shake-dt*3.2);
     return;
   }
+  var falling=(CAM.goodY!==undefined&&P.y<CAM.goodY-5);
   var tx=P.x*0.4+1.7, ty=P.y+6.2, tz=P.z+10.4;
-  if(CAM.goodY!==undefined&&P.y<CAM.goodY-6){
-    ty=CAM.goodY-0.6;
-    CAM.z+=((P.z+4.5)-CAM.z)*Math.min(1,dt*6);
+  if(falling){
+    tx=P.x*0.72+0.35;
+    ty=Math.min(CAM.goodY-0.6,P.y+4.2);
+    CAM.z+=((P.z+4.6)-CAM.z)*Math.min(1,dt*6);
   }
   var k=Math.min(1,dt*6.5);
-  CAM.x+=(tx-CAM.x)*k;CAM.y+=(ty-CAM.y)*Math.min(1,dt*4.2);
-  if(!(CAM.goodY!==undefined&&P.y<CAM.goodY-6))CAM.z=tz;
-  if(CAM.goodY!==undefined&&CAM.y<CAM.goodY-0.4)CAM.y=CAM.goodY-0.4;
+  CAM.x+=(tx-CAM.x)*k;CAM.y+=(ty-CAM.y)*Math.min(1,dt*(falling?6.5:4.2));
+  if(!falling)CAM.z=tz;
+  if(!falling&&CAM.goodY!==undefined&&CAM.y<CAM.goodY-0.4)CAM.y=CAM.goodY-0.4;
   if(CAM.shake>0){CAM.shake=Math.max(0,CAM.shake-dt*3.2);}
 }
 /* ================= audio (procedural, no files) ================= */
