@@ -553,42 +553,42 @@ var THEMES=[ {name:'مغرب',
   floor:[[138,133,128],[160,154,148],[126,120,114]],
   wall:[[224,206,172],[214,188,104],[172,88,62],[92,162,158],[230,228,222],[150,96,74],[196,172,140]],
   prop:[[206,74,62],[48,112,190],[58,158,92]],
-  gapMul:1.0,dens:1.0,accent:[[206,74,62],[48,112,190],[58,158,92],[230,186,52]]},
+  propW:[0.34,0.16,0.24,0.26],gapMul:1.0,dens:1.0,accent:[[206,74,62],[48,112,190],[58,158,92],[230,186,52]]},
  {name:'ليل',
   skyTop:[8,10,32],skyHor:[58,44,84],sunCol:[176,186,255],sunX:0.3,sunY:0.78,sunSize:0.026,stars:1,
   fogCol:[42,40,78],fogS:52,fogE:160,
   floor:[[112,114,120],[128,128,136],[88,90,100]],
   wall:[[150,140,130],[132,124,104],[120,84,72],[86,124,124],[150,148,144],[112,86,76],[130,116,100]],
   prop:[[214,84,70],[58,124,200],[64,168,104]],
-  gapMul:1.05,dens:1.15,accent:[[214,84,70],[58,124,200],[64,168,104],[236,196,64]]},
+  propW:[0.34,0.34,0.14,0.18],gapMul:1.05,dens:1.15,accent:[[214,84,70],[58,124,200],[64,168,104],[236,196,64]]},
  {name:'غبار',
   skyTop:[150,110,86],skyHor:[224,170,120],sunCol:[255,198,124],sunX:0.60,sunY:0.71,sunSize:0.050,stars:0,
   fogCol:[214,172,128],fogS:72,fogE:196,
   floor:[[166,148,130],[182,164,144],[148,132,116]],
   wall:[[206,178,146],[192,164,104],[168,96,74],[104,148,142],[214,204,190],[150,102,82],[186,160,132]],
   prop:[[204,84,66],[54,110,182],[62,152,96]],
-  gapMul:1.02,dens:1.12,accent:[[204,84,66],[54,110,182],[62,152,96],[232,186,60]]},
+  propW:[0.2,0.16,0.34,0.3],gapMul:1.02,dens:1.12,accent:[[204,84,66],[54,110,182],[62,152,96],[232,186,60]]},
  {name:'فجر',
   skyTop:[74,102,168],skyHor:[255,206,178],sunCol:[255,182,100],sunX:0.24,sunY:0.74,sunSize:0.034,stars:0,
   fogCol:[230,208,198],fogS:100,fogE:250,
   floor:[[152,148,144],[170,164,158],[136,132,126]],
   wall:[[228,210,178],[216,192,112],[176,92,66],[96,166,162],[232,230,224],[156,100,78],[200,176,144]],
   prop:[[206,74,62],[48,112,190],[58,158,92]],
-  gapMul:0.95,dens:0.95,accent:[[206,74,62],[48,112,190],[58,158,92],[230,186,52]]},
+  propW:[0.24,0.14,0.46,0.16],gapMul:0.95,dens:0.95,accent:[[206,74,62],[48,112,190],[58,158,92],[230,186,52]]},
  {name:'عجقة',
   skyTop:[122,88,74],skyHor:[246,196,140],sunCol:[255,152,72],sunX:0.66,sunY:0.72,sunSize:0.042,stars:0,
   fogCol:[224,186,152],fogS:88,fogE:215,
   floor:[[146,141,134],[164,158,150],[132,124,110]],
   wall:[[214,190,152],[200,176,100],[170,88,60],[88,156,152],[220,216,208],[148,94,72],[192,166,132]],
   prop:[[212,80,64],[52,118,196],[62,164,96]],
-  gapMul:1.1,dens:1.25,accent:[[212,80,64],[52,118,196],[62,164,96],[234,190,56]]},
+  propW:[0.3,0.3,0.2,0.2],gapMul:1.1,dens:1.25,accent:[[212,80,64],[52,118,196],[62,164,96],[234,190,56]]},
  {name:'ضهر',
   skyTop:[86,132,196],skyHor:[188,214,236],sunCol:[255,250,232],sunX:0.52,sunY:0.93,sunSize:0.030,stars:0,
   fogCol:[198,214,226],fogS:112,fogE:262,
   floor:[[176,172,166],[190,186,180],[158,154,148]],
   wall:[[232,222,196],[222,198,120],[186,104,78],[110,176,170],[238,236,230],[168,112,88],[210,188,158]],
   prop:[[214,86,70],[56,120,196],[64,164,100]],
-  gapMul:0.95,dens:0.95,accent:[[214,86,70],[56,120,196],[64,164,100],[236,190,58]]}
+  propW:[0.28,0.42,0.14,0.16],gapMul:0.95,dens:0.95,accent:[[214,86,70],[56,120,196],[64,164,100],[236,190,58]]}
 ];
 
 var W={plats:[],nextZ:0,obstacles:[],coins:[],gems:[],themeIdx:0,themeDist:0,buildSeed:0,
@@ -646,7 +646,10 @@ function mkPlatform(zStart,y,dist,safeStart){
   for(var q=0;q<np;q++){
     var pz=p.z0-rr(2,len-2),side=rnd()<0.5?-1:1;
     var px=side*rr(2.7,Math.max(2.9,p.halfW-0.6));
-    p.props.push({x:px,z:pz,k:Math.floor(rnd()*4),s:rr(0.7,1.25),ph:rnd()*6.28});
+    // every scene has its own rooftop furniture: weighted, not the same four objects recoloured
+    var pw=th.propW||[0.25,0.25,0.25,0.25],pick=rnd(),acc=0,pk=3;
+    for(var wi=0;wi<4;wi++){acc+=pw[wi];if(pick<acc){pk=wi;break;}}
+    p.props.push({x:px,z:pz,k:pk,s:rr(0.7,1.25),ph:rnd()*6.28});
   }
   // ---- neighbouring buildings (their roofs sit BELOW ours, like a Cairo roofscape) ----
   for(var b=0;b<6;b++){
@@ -1476,7 +1479,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r47 · 06:31';
+var BUILD='r48 · 06:35';
 
 function loadGame(){
   try{
@@ -2055,6 +2058,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else boot();
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r47 · 06:31</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r48 · 06:35</div>
 </body>
 </html>
