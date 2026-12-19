@@ -883,7 +883,7 @@ function drawPlatform(p,th){
   var hu=(((bi*5)%13)-6);                                // -6..+6 hue shift
   var bc=[clampC(bc0[0]+sv*1.00+hu*1.5),clampC(bc0[1]+sv*0.92+hu*0.4),clampC(bc0[2]+sv*0.85-hu*1.3)];
   p.bc=bc;
-  var warm=mix3(bc,th.sunCol,0.13);        // sunlit roof picks up the warm end of the sky
+  var warm=mix3(bc,th.sunCol,0.22);        // sunlit roof picks up the warm end of the sky
   // ---- poured concrete, not tile ----
   // no module, no grid: the screed is one slab, and what breaks it up is large-scale patch tone
   // (3-8 m, hashed per building) plus repairs, tar, dust and cracks. Nothing here repeats at a
@@ -1160,6 +1160,37 @@ function drawPlatform(p,th){
     box(B.x,B.top+0.78,B.z+(B.d/2+0.12),B.w+0.34,0.62,0.24,shade(B.c,0.88),1.0);
     box(B.x-(B.w/2+0.12),B.top+0.78,B.z,0.24,0.62,B.d+0.34,shade(B.c,0.82),1.0);
     box(B.x+(B.w/2+0.12),B.top+0.78,B.z,0.24,0.62,B.d+0.34,shade(B.c,0.98),1.0);
+    // a bare neighbouring roof is a grey rectangle from above. Three or four of the same objects
+    // the play path uses turn it into a place, and it costs nothing: no new assets, no new code.
+    var npn=3+(h32(B.ci*59+Math.round(B.z))%2);
+    for(var nb=0;nb<npn;nb++){
+      var hn=h32(B.ci*977+nb*131+Math.round(B.z*7));
+      var nkx=B.x-((hn%1000)/1000)*B.w*0.62;
+      var nkz=B.z-((((hn>>>10)%1000)/1000)-0.5)*B.d*0.72;
+      var nk=(hn>>>20)%5;
+      var nsc=0.72+(((hn>>>4)%100)/100)*0.5;
+      if(nk===0){                                            // water drum
+        var dcn=[[150,104,72],[138,96,66],[160,112,78]][(hn>>>7)%3];
+        cyl(nkx,B.top+0.62+0.34*nsc,nkz,0.48*nsc,1.05*nsc,12,dcn,1.0,shade(dcn,0.80));
+        cyl(nkx,B.top+0.62+0.30*nsc,nkz,0.50*nsc,0.09*nsc,12,shade(dcn,0.86),1.0);
+      }else if(nk===1){                                      // AC unit on a bracket
+        box(nkx,B.top+0.62+0.42*nsc,nkz,1.05*nsc,0.84*nsc,0.95*nsc,[196,196,190],1.0);
+        box(nkx,B.top+0.62+0.42*nsc,nkz+0.48*nsc,0.8*nsc,0.5*nsc,0.06,[80,84,92],0.9);
+      }else if(nk===2){                                      // pigeon coop
+        box(nkx,B.top+0.62+0.55*nsc,nkz,1.3*nsc,1.1*nsc,1.1*nsc,[150,116,74],1.0);
+        box(nkx,B.top+0.62+1.16*nsc,nkz,1.5*nsc,0.12,1.3*nsc,[112,86,56],1.0);
+      }else if(nk===3){                                      // laundry line
+        box(nkx,B.top+0.62+0.78,nkz,0.07,1.1,0.07,[150,150,158],1.0);
+        box(nkx,B.top+0.62+1.01,nkz,0.9,0.04,0.03,[150,150,158],1.0);
+        for(var ncl=0;ncl<3;ncl++){
+          var ncc=[[240,238,230],[206,222,236],[234,224,204]][(hn+ncl)%3];
+          box(nkx+(ncl-1)*0.32,B.top+0.62+0.80,nkz,0.28,0.44,0.025,ncc,1.06);
+        }
+      }else{                                                 // satellite dish
+        box(nkx,B.top+0.62+0.55,nkz,0.09,1.1,0.09,[120,120,126],1.0);
+        box(nkx,B.top+0.62+1.15,nkz,0.62,0.62,0.06,[214,214,208],1.0);
+      }
+    }
     if(B.win){
       // both faces carry windows: a slab with one blank side reads as cardboard
       var wc0=th.stars?[255,214,120]:[56,50,60];
@@ -1350,7 +1381,7 @@ function drawCity(th){
       if(top>-1)top=-1;
       var c=th.wall[(h>>>21)%th.wall.length];
       var tone=0.72+((h>>>25)%20)*0.012;
-      var col=mix3(shade(c,tone),th.fogCol,0.34);   // distance haze, so the side reads as city not as a fence of boxes
+      var col=mix3(shade(c,tone*0.84),th.fogCol,0.20);   // darker and less hazed: the skyline must silhouette against the sky
       box(x,base+(top-base)/2,zc,w,top-base,d,col,1.0);
       box(x,top-0.5,zc,w*0.94,0.9,d*0.94,shade(col,0.86),1.0);   // parapet band on the roof
       plate(x-w/2,x+w/2,zc-d/2,zc+d/2,top+0.03,shade(col,0.88),1.0);
@@ -1995,7 +2026,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r213 · 19:48';
+var BUILD='r214 · 19:52';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -3119,6 +3150,6 @@ function charTick(dt){
 }
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="cf248080 151378">r213 · 19:48 · cf248080</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="096f5445 153348">r214 · 19:52 · 096f5445</div>
 </body>
 </html>
