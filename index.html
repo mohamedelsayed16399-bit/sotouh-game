@@ -1675,7 +1675,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r134 · 14:25';
+var BUILD='r135 · 14:29';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -1854,6 +1854,12 @@ function showRecord(){
 function startGame(){
   P.best0=SAVE.best;P.money0=SAVE.money;P.gems0=SAVE.gems;P.recHit=false;P.msIdx=0;P.coyote=0;P.jumpBuf=0;recT=0;if(el('rec'))el('rec').classList.remove('on');
   lastAutoSave=0;
+  // a new run must not inherit the last one's popups: the combo chip and the record banner
+  // are DOM classes with their own timers, and they survived into the next run
+  comboT=0;recT=0;
+  if(el('combo'))el('combo').classList.remove('on');
+  if(el('rec'))el('rec').classList.remove('on');
+  AIDEC.cool=0;AIDEC.f=0;AIDEC.act=null;      // the bot's decision cache is per run too
   startLoop();
   audioResume();
   setSeedFromClock();
@@ -2531,6 +2537,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else boot();
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:12px/1.2 monospace;color:rgba(255,255,255,.62);pointer-events:none;z-index:50">r134 · 14:25</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:12px/1.2 monospace;color:rgba(255,255,255,.62);pointer-events:none;z-index:50">r135 · 14:29</div>
 </body>
 </html>
