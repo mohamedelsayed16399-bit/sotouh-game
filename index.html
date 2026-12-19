@@ -848,6 +848,7 @@ function buildStatic(){
   // so it read as pale slabs floating over the roofs and could cover the sun. See shots/skyline_iso.png.
 }
 function clampC(v){return v<0?0:(v>255?255:Math.round(v));}
+function quadS(pts,col,l,flip){ if(flip)pts.reverse(); quad(pts[0],pts[1],pts[2],pts[3],col,l); }
 function drawPlatform(p,th){
   var x0=-p.halfW,x1=p.halfW;
   // floor: poured concrete slab (no tiles) - grey base + joints + patch repairs
@@ -1037,11 +1038,41 @@ function drawPlatform(p,th){
             if(wzN>B.z+B.d/2-0.6)continue;
             var lit=th.stars?((h32(B.ci*131+rr2*17+cc*5+side)%10)<6):false;
             var wc1=lit?[255,206,120]:wc0;
-            quad([fxx,wyN,wzN-0.45],[fxx,wyN,wzN+0.45],[fxx,wyN+1.2,wzN+0.45],[fxx,wyN+1.2,wzN-0.45],wc1,0.95);
-            quad([fxx,wyN+1.2,wzN-0.5],[fxx,wyN+1.2,wzN+0.5],[fxx,wyN+1.32,wzN+0.5],[fxx,wyN+1.32,wzN-0.5],shade(B.c,0.72),1.0); // lintel
+            var qw=[[fxx,wyN,wzN-0.45],[fxx,wyN,wzN+0.45],[fxx,wyN+1.2,wzN+0.45],[fxx,wyN+1.2,wzN-0.45]];
+            quadS(qw,wc1,0.95,false);quadS(qw,wc1,0.95,true);        // both windings: the inner face is the one you see
+            var ql=[[fxx,wyN+1.2,wzN-0.5],[fxx,wyN+1.2,wzN+0.5],[fxx,wyN+1.32,wzN+0.5],[fxx,wyN+1.32,wzN-0.5]];
+            quadS(ql,shade(B.c,0.72),1.0,false);quadS(ql,shade(B.c,0.72),1.0,true);
+            if(h32(B.ci*59+rr2*13+cc*7+side)%4===0){           // AC unit on the face: a plain wall reads as a slab
+              box(fxx+side*0.24,wyN-0.42,wzN,0.44,0.40,0.78,[176,178,182],1.0);
+            }
             if(litRow<4&&cc%2===0){                            // balcony slab on some floors
-              quad([fxx,wyN-0.12,wzN-0.62],[fxx,wyN-0.12,wzN+0.62],[fxx+side*0.55,wyN-0.12,wzN+0.62],[fxx+side*0.55,wyN-0.12,wzN-0.62],shade(B.c,1.12),1.0);
-              quad([fxx+side*0.55,wyN-0.12,wzN-0.62],[fxx+side*0.55,wyN-0.12,wzN+0.62],[fxx+side*0.55,wyN+0.42,wzN+0.62],[fxx+side*0.55,wyN+0.42,wzN-0.62],shade(B.c,0.94),0.9);
+              quadS([[fxx,wyN-0.12,wzN-0.62],[fxx,wyN-0.12,wzN+0.62],[fxx+side*0.55,wyN-0.12,wzN+0.62],[fxx+side*0.55,wyN-0.12,wzN-0.62]],shade(B.c,1.12),1.0,side>0);
+              quadS([[fxx+side*0.55,wyN-0.12,wzN-0.62],[fxx+side*0.55,wyN-0.12,wzN+0.62],[fxx+side*0.55,wyN+0.42,wzN+0.62],[fxx+side*0.55,wyN+0.42,wzN-0.62]],shade(B.c,0.94),0.9,side>0);
+            }
+          }
+        }
+      }
+      // the faces that look down the track were blank: a neighbour seen head-on read as a sand block
+      var colsW=Math.max(2,Math.floor(B.w/2.2));
+      for(var zside=-1;zside<=1;zside+=2){
+        var fzz=B.z+zside*(B.d/2+0.03);
+        for(var rr3=0;rr3<rowsN;rr3++){
+          var wy3=B.top-2.2-rr3*3.4;
+          if(wy3<B.top-B.h+1.5)break;
+          for(var cw=0;cw<colsW;cw++){
+            var wx3=B.x-B.w/2+1.0+cw*((B.w-2.0)/Math.max(1,colsW-1));
+            if(wx3>B.x+B.w/2-0.6)continue;
+            var lit3=th.stars?((h32(B.ci*211+rr3*19+cw*7+zside)%10)<6):false;
+            var wc3=lit3?[255,206,120]:wc0;
+            var qz=[[wx3-0.45,wy3,fzz],[wx3+0.45,wy3,fzz],[wx3+0.45,wy3+1.2,fzz],[wx3-0.45,wy3+1.2,fzz]];
+            quadS(qz,wc3,0.95,false);quadS(qz,wc3,0.95,true);
+            var qz2=[[wx3-0.5,wy3+1.2,fzz],[wx3+0.5,wy3+1.2,fzz],[wx3+0.5,wy3+1.32,fzz],[wx3-0.5,wy3+1.32,fzz]];
+            quadS(qz2,shade(B.c,0.72),1.0,false);quadS(qz2,shade(B.c,0.72),1.0,true);
+            if(h32(B.ci*37+rr3*11+cw*3+zside)%5===0){
+              box(wx3,wy3-0.42,fzz+zside*0.22,0.8,0.38,0.42,[176,178,182],1.0);   // AC unit on the face
+            }
+            if(h32(B.ci*37+rr3*11+cw*3+zside)%5===0){
+              quad([wx3-0.62,wy3-0.12,fzz],[wx3+0.62,wy3-0.12,fzz],[wx3+0.62,wy3-0.12,fzz+zside*0.5],[wx3-0.62,wy3-0.12,fzz+zside*0.5],shade(B.c,1.12),1.0);
             }
           }
         }
@@ -1122,8 +1153,12 @@ function drawUnderBuilding(p,th){
     for(var k=0;k<3;k++){
       var wz=zf+2.0+k*3.4;
       if(wz>zb-1.2)break;
-      quad([x1+0.03,wy2,wz],[x1+0.03,wy2,wz+1.1],[x1+0.03,wy2+1.2,wz+1.1],[x1+0.03,wy2+1.2,wz],wc,1.0);
-      quad([x0-0.03,wy2,wz+1.1],[x0-0.03,wy2,wz],[x0-0.03,wy2+1.2,wz],[x0-0.03,wy2+1.2,wz+1.1],wc,1.0);
+      // these sit just inside the wall: from the track you look at the inner face, so outside the wall they were invisible
+      // double-sided: which way a side wall is wound depends on the platform, and a culled window is a blank wall
+      quadS([[x1-0.03,wy2,wz],[x1-0.03,wy2,wz+1.1],[x1-0.03,wy2+1.2,wz+1.1],[x1-0.03,wy2+1.2,wz]],wc,1.0,false);
+      quadS([[x1-0.03,wy2,wz],[x1-0.03,wy2,wz+1.1],[x1-0.03,wy2+1.2,wz+1.1],[x1-0.03,wy2+1.2,wz]],wc,1.0,true);
+      quadS([[x0+0.03,wy2,wz+1.1],[x0+0.03,wy2,wz],[x0+0.03,wy2+1.2,wz],[x0+0.03,wy2+1.2,wz+1.1]],wc,1.0,false);
+      quadS([[x0+0.03,wy2,wz+1.1],[x0+0.03,wy2,wz],[x0+0.03,wy2+1.2,wz],[x0+0.03,wy2+1.2,wz+1.1]],wc,1.0,true);
     }
   }
   for(var r3=0;r3<4;r3++){
@@ -1171,6 +1206,34 @@ function drawCity(th){
       box(x,base+(top-base)/2,zc,w,top-base,d,col,1.0);
       box(x,top-0.5,zc,w*0.94,0.9,d*0.94,shade(col,0.86),1.0);   // parapet band on the roof
       plate(x-w/2,x+w/2,zc-d/2,zc+d/2,top+0.03,shade(col,0.88),1.0);
+      // ---- facades: a mid-distance block with no windows is the sand slab the eye reads as cardboard ----
+      var fx=x-side*(w/2+0.03);
+      var rowsC=Math.min(6,Math.floor((top-base)/3.6));
+      var colsC=Math.max(2,Math.min(4,Math.floor(d/2.4)));
+      for(var wr=0;wr<rowsC;wr++){
+        var wyC=top-2.4-wr*3.4;
+        if(wyC<base+4)break;
+        for(var wcC=0;wcC<colsC;wcC++){
+          var wzC=zc-d/2+1.0+wcC*((d-2.0)/Math.max(1,colsC-1));
+          var litC=th.stars?((h32(ci*131+wr*17+wcC*7+side*3)%10)<4):false;
+          var wcol=litC?[255,206,120]:shade(col,0.60);
+          var q=[[fx,wyC,wzC-0.42],[fx,wyC,wzC+0.42],[fx,wyC+1.1,wzC+0.42],[fx,wyC+1.1,wzC-0.42]];
+          quadS(q,wcol,1.0,false);quadS(q,wcol,1.0,true);          // both windings: a culled window is a blank wall
+          var q2=[[fx,wyC+1.1,wzC-0.46],[fx,wyC+1.1,wzC+0.46],[fx,wyC+1.2,wzC+0.46],[fx,wyC+1.2,wzC-0.46]];
+          quadS(q2,shade(col,0.78),1.0,false);quadS(q2,shade(col,0.78),1.0,true);
+        }
+        if((h32(ci*17+wr*5+side)%4)===0){                             // balcony band on some floors
+          var qb=[[fx,wyC-0.16,wzC-0.9],[fx,wyC-0.16,wzC+0.9],[fx-side*0.5,wyC-0.16,wzC+0.9],[fx-side*0.5,wyC-0.16,wzC-0.9]];
+          quadS(qb,shade(col,1.14),1.0,false);quadS(qb,shade(col,1.14),1.0,true);
+        }
+      }
+      if((h>>>19)&1){                                               // rooftop tank or aerial, so the skyline is not a row of prisms
+        cyl(x-side*w*0.2,top,zc,0.55,1.1,8,shade(col,0.9),1.0);
+        cyl(x-side*w*0.2,top+1.1,zc,0.32,0.25,8,shade(col,1.05),1.0,shade(col,1.05));
+      }else{
+        box(x+side*w*0.15,top+0.9,zc,0.10,1.8,0.10,shade(col,0.7),1.0);
+        box(x+side*w*0.15,top+1.7,zc,0.9,0.06,0.06,shade(col,0.7),1.0);
+      }
       // a second, lower block behind it so the side never reads as one flat slab
       if(((h>>>28)&3)===0){
         var x2=x+side*(w*0.9), z2=zc+cell*0.45;
@@ -1765,7 +1828,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r176 · 16:55';
+var BUILD='r185 · 17:01';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -2679,6 +2742,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else boot();
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="3dadd10f 127238">r176 · 16:55 · 3dadd10f</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="3be39658 131414">r185 · 17:01 · 3be39658</div>
 </body>
 </html>
