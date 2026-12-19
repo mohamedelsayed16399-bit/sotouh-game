@@ -1635,6 +1635,7 @@ function resetPlayer(){
   P.alive=true;P.phase=0;P.shield=upVal('sh')>0?upVal('sh'):0;P.falling=false;
   P.usedRevive=false;
   GAME_T=0;
+  if(typeof TAUGHT!=='undefined')TAUGHT={};   // a new run teaches again, once per mechanic
   W.plats=[];W.coins=[];W.gems=[];W.themeIdx=5;W.themeDist=0;W.themeSeen=false;OBS_N=0;LASTZ=999;BI=0;moneyFlashT=0;
   W.themeFade=1;W.prevThemeIdx=5;
   W.statDirty=true;PARTS.length=0;
@@ -2147,7 +2148,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0,LASTFRAME_T=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r226 · 20:23';
+var BUILD='r230 · 20:33';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -2242,6 +2243,15 @@ function comboHTML(html){
 function combo(txt){
   // plain text stays plain text: nothing here depends on the phone's emoji font
   comboHTML(String(txt).replace(/[&<>]/g,function(ch){return ch==='&'?'&amp;':ch==='<'?'&lt;':'&gt;';}));
+}
+// Every mechanic gets one short line the first time it matters, then never again in that run.
+// TAUGHT is cleared per run, so a second run teaches nothing twice and a fresh run teaches again.
+var TAUGHT={};
+function teachOnce(key,txt,ms){
+  if(TAUGHT[key])return false;
+  TAUGHT[key]=1;
+  hint(txt,ms);
+  return true;
 }
 function hint(txt,ms){
   var h=el('hint');h.textContent=txt;h.classList.add('on');hintT=(ms||2600)/1000;
@@ -2698,6 +2708,7 @@ function loop(ts){
       if(comboT>0){comboT-=dt;if(comboT<=0)el('combo').classList.remove('on');}
       if(recT>0){recT-=dt;if(recT<=0)el('rec').classList.remove('on');}
       if(hintT>0){hintT-=dt;if(hintT<=0)el('hint').classList.remove('on');}
+      teachTick();
       if(P.dist>SAVE.best)SAVE.best=P.dist;
       autoSave(GAME_T);
     }
@@ -2708,6 +2719,35 @@ function loop(ts){
   }
   render();
   requestAnimationFrame(loop);
+}
+
+/* ---------- first-time teaching ----------
+   One line per mechanic, fired the first time that mechanic is in front of the player and not
+   before: a line about sliding is noise until there is a bar to slide under. */
+function teachTick(){
+  if(hintT>0)return;                        // never talk over a line that is already up
+  var bestBar=1e9,bestTank=1e9,bestCoin=1e9,bestGem=1e9;
+  var i,o,dz;
+  for(i=0;i<W.plats.length;i++){
+    var p=W.plats[i];
+    for(var k=0;k<p.obs.length;k++){
+      o=p.obs[k];
+      if(o.lane!==P.lane)continue;
+      dz=o.z-P.z;                            // ahead of the player is -z, so a negative dz is ahead
+      if(dz>-1.0||dz<-34)continue;
+      var ad=-dz;
+      if(o.t==='bar'&&ad<bestBar)bestBar=ad;
+      if(o.t==='tank'&&ad<bestTank)bestTank=ad;
+    }
+  }
+  for(i=0;i<W.coins.length;i++){o=W.coins[i];if(o.got)continue;dz=o.z-P.z;if(dz<-9&&dz>-14){var ac=-dz;if(ac<bestCoin)bestCoin=ac;}}
+  for(i=0;i<W.gems.length;i++){o=W.gems[i];if(o.got)continue;dz=o.z-P.z;if(dz<-9&&dz>-14){var ag=-dz;if(ag<bestGem)bestGem=ag;}}
+  // one line per tick at most, but a tank is not blocked forever by a bar that was taught earlier
+  var fired=false;
+  if(bestBar<34&&!TAUGHT.slide){teachOnce('slide','اسحب لتحت تتزحلق تحت العائق',2600);fired=true;}
+  if(!fired&&bestTank<34&&!TAUGHT.lane)teachOnce('lane','حرّك صوابعك يمين وشمال تتجنّب الخزان',2600);
+  if(bestCoin<14)teachOnce('coin','اجمع الفلوس، بتشتري ترقيات',2400);
+  if(bestGem<14)teachOnce('gem','الجواهر تشتريك فرصة تكمّل',2400);
 }
 
 /* ---------- autoplay AI: predictive planner (also the fairness check) ---------- */
@@ -3297,6 +3337,6 @@ function charTick(dt){
 }
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="eb5792a8 160854">r226 · 20:23 · eb5792a8</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="e635f590 162813">r230 · 20:33 · e635f590</div>
 </body>
 </html>
