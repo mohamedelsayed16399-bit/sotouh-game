@@ -768,6 +768,11 @@ function drawBatch(arr,count,buf,mvp,campos,th,cached){
   gl.uniform3f(U.uCam,campos[0],campos[1],campos[2]);
   gl.uniform1f(U.uFogS,FOGOV.fogS);gl.uniform1f(U.uFogE,FOGOV.fogE);
   gl.uniform3fv(U.uFogCol,FOGOV.fogCol);gl.uniform1f(U.uTint,1);
+  // The three.js overlay pass turns BLEND off and leaves it off, so every static quad that carries
+  // alpha below 1 (the prop contact shadows, the drain rings, the kerb shadow) was drawn OPAQUE.
+  // That is the hard dark plate under a crate or a bin: not geometry, not the shadow map, and not
+  // sunShadow — a blended quad with the blend state missing. Set the state this draw needs.
+  if(!window.__NOBLENDSTATIC){gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);}
   gl.drawArrays(gl.TRIANGLES,0,count);
   FRAME_STATS.calls++;FRAME_STATS.verts+=count;
 }
@@ -842,6 +847,7 @@ function jumpRange(v,vy){return v*airTimeMax(vy);}
    quad is sheared so the shadow leaves the object at its base and widens at the tip. */
 var SH_AZ=Math.PI*0.86, SH_LEN=0.62;
 function sunShadow(x0,x1,z0,z1,y,h,alpha){
+  if(window.__NOSHADOWQ)return;
   var ox=h*SH_LEN*Math.cos(SH_AZ), oz=h*SH_LEN*Math.sin(SH_AZ);
   var a=alpha===undefined?0.26:alpha;
   // SOFT, NOT A HOLE. One quad at 0.26 over bright concrete reads as a black shape cut out of the
@@ -856,7 +862,7 @@ function sunShadow(x0,x1,z0,z1,y,h,alpha){
     var sz0=cz+(Math.max(z0,z1)-cz)*k, sz1=cz+(Math.min(z0,z1)+oz-cz)*k;
     var off=ox*(1-k);
     quad([sx0,y+0.006+li*0.0015,sz0],[sx1,y+0.006+li*0.0015,sz0],
-         [sx1+off,y+0.006+li*0.0015,sz1],[sx0+off,y+0.006+li*0.0015,sz1],COL,1.0,false,a*0.17);
+         [sx1+off,y+0.006+li*0.0015,sz1],[sx0+off,y+0.006+li*0.0015,sz1],COL,1.0,false,a*0.45);
   }
 }
 /* ---------- one platform ---------- */
@@ -1401,7 +1407,7 @@ function drawPlatform(p,th){
     // shape reads as shade on concrete rather than a black rectangle painted on the roof
     for(var cl3=0;cl3<3;cl3++){
       var kk=1-cl3*0.22;
-      plate(cx2-0.46*kk,cx2+0.46*kk,cz2-0.30*kk,cz2+0.30*kk,p.y+0.012+cl3*0.0015,[40,34,44],1.0,false,0.09);
+      plate(cx2-0.46*kk,cx2+0.46*kk,cz2-0.30*kk,cz2+0.30*kk,p.y+0.012+cl3*0.0015,[40,34,44],1.0,false,0.20);
     }
   }
   // obstacles
@@ -2187,7 +2193,7 @@ function drawShadow(){
   var SHC=[40,34,44];
   for(var li=0;li<6;li++){
     var k=1-li*0.14;
-    var aa=a*0.13;
+    var aa=a*0.30;
     gdisc(cx,y+0.004+li*0.0015,cz,r*1.42*k,r*0.78*k,SHC,aa,22,ang);          // body
     gdisc(cx-dx*r*0.95,y+0.004+li*0.0015,cz-dz*r*0.95,r*0.52*k,r*0.44*k,SHC,aa,16,ang); // head end
   }
@@ -2380,7 +2386,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0,LASTFRAME_T=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r296 · 00:21';
+var BUILD='r304 · 00:38';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -3459,7 +3465,7 @@ function threeInit(){
   // the vertex colours are already display values: no extra gamma on the way out
   if('outputColorSpace' in R)R.outputColorSpace=THREE.LinearSRGBColorSpace;
   else if('outputEncoding' in R)R.outputEncoding=THREE.LinearEncoding;
-  R.shadowMap.enabled=true;
+  R.shadowMap.enabled=!/[?&]noshadow=1/.test(location.search);
   R.shadowMap.type=THREE.PCFSoftShadowMap;
 
   var sc=new THREE.Scene();
@@ -3832,20 +3838,36 @@ var PROP_TARGET=[1.15,1.05,0.8,0.62];
 var PROP={models:[],ready:false,tried:false,names:['tank','dish','ac','crate'],cap:260,mesh:[]};
 function propLoad(){
   if(PROP.tried||!window.THREE||!THREE.GLTFLoader)return;
+  if(/[?&]noprops=1/.test(location.search)){PROP.tried=true;return;}   // diagnostic: which plates are the models'?
   PROP.tried=true;
   PROP.ready=false;
   var L=new THREE.GLTFLoader(),left=PROP.names.length;
   PROP.names.forEach(function(nm,idx){
     L.load('models/props/'+nm+'.glb',function(g){
       var root=g.scene, meshes=[];
-      root.traverse(function(o){if(o.isMesh)meshes.push(o);});
+      // Some of these CC0 models ship a flat quad under the object — a base plate or a baked AO decal.
+      // Under the bin it is a 20-vertex plane at the model's own bottom edge, and in the game it read as
+      // a hard dark rectangle lying on the roof that no shadow setting could soften, because it is
+      // geometry, not a shadow. Skip any mesh that is flat in Y.
+      var mb=new THREE.Box3().setFromObject(root), mh=Math.max(1e-6,mb.max.y-mb.min.y);
+      root.traverse(function(o){
+        if(!o.isMesh)return;
+        var gb=new THREE.Box3().setFromObject(o), gh=gb.max.y-gb.min.y;
+        // a baked AO decal / base plate is a wide, almost flat slab at the model's own bottom edge
+        var wide=Math.max(gb.max.x-gb.min.x,gb.max.z-gb.min.z);
+        if(gh<mh*0.05&&wide>gh*2.5){PROP.flatSkip=(PROP.flatSkip||0)+1;return;}
+        meshes.push(o);
+      });
       var bb=new THREE.Box3().setFromObject(root);
       var hh=Math.max(1e-6,bb.max.y-bb.min.y);
       var sc=(PROP_TARGET[idx]||1.0)/hh;
       root.userData.fit={scale:sc,yOff:-bb.min.y*sc};
       // flatten to a single geometry per model: merge by material is overkill at this triangle count,
       // so keep the meshes and instance each one
-      PROP.models[idx]={root:root,meshes:meshes,fit:root.userData.fit};
+      PROP.models[idx]={root:root,meshes:meshes,fit:root.userData.fit,hh:hh};
+      (window.__PROPINFO=window.__PROPINFO||[]).push({nm:nm,hh:+hh.toFixed(4),sc:+sc.toFixed(3),
+        meshes:meshes.length,gh:meshes.map(function(o){var b=new THREE.Box3().setFromObject(o);return +(b.max.y-b.min.y).toFixed(4);}),
+        skip:PROP.flatSkip||0});
       if(--left===0)propBuild();
     },undefined,function(e){console.warn('prop '+nm+' failed',e);if(--left===0)propBuild();});
   });
@@ -3857,14 +3879,63 @@ function propBuild(){
     for(var k=0;k<m.meshes.length;k++){
       var src=m.meshes[k];
       var im=new THREE.InstancedMesh(src.geometry,src.material,PROP.cap);
-      im.frustumCulled=false;im.castShadow=true;im.receiveShadow=true;
+      im.frustumCulled=false;
+      // NOT the shadow map. A 1024 map across this frustum turns a 1 m bin into a hard dark
+      // rectangle lying on the roof, which is the plate that read as geometry. Props get the same
+      // soft fake shadow the player has instead, drawn in propBuildCaps.
+      im.castShadow=false;im.receiveShadow=true;
       im.count=0;
       T3.scene.add(im);
       PROP.mesh.push({im:im,model:i});
     }
+    propBuildCaps(i,m);
   }
   PROP.ready=PROP.mesh.length>0;
 }
+/* Silhouette caps. At 360 px a bin and a crate are both just boxes, so each model gets one extra
+   instanced shape on top of it — a lid disc and a standpipe for the tank, a lip for the AC, a lip
+   and a step crate for the bin — authored at unit height and scaled per instance, so it costs one
+   draw call per shape and needs no edit to the CC0 files. */
+var CAPDEF={
+  0:[{t:'cyl',r:0.30,h:0.08,y:0.93,c:0xa89a86},{t:'box',w:0.07,h:0.30,d:0.07,x:0.22,y:0.98,c:0x8d8478}],
+  2:[{t:'box',w:0.86,h:0.07,d:0.76,y:0.95,c:0x9aa0a6}],
+  3:[{t:'box',w:0.70,h:0.06,d:0.70,y:0.94,c:0xbfb8a8},{t:'box',w:0.34,h:0.24,d:0.34,x:0.40,y:0.12,c:0xa8a294}]
+};
+var PROP_SOFT=null;
+function propSoftTex(){
+  if(PROP_SOFT)return PROP_SOFT;
+  var cv=document.createElement('canvas');cv.width=cv.height=64;
+  var g=cv.getContext('2d');
+  var rg=g.createRadialGradient(32,32,3,32,32,31);
+  rg.addColorStop(0,'rgba(34,29,38,0.40)');
+  rg.addColorStop(0.45,'rgba(34,29,38,0.24)');
+  rg.addColorStop(0.75,'rgba(34,29,38,0.08)');
+  rg.addColorStop(1,'rgba(34,29,38,0)');
+  g.fillStyle=rg;g.fillRect(0,0,64,64);
+  PROP_SOFT=new THREE.CanvasTexture(cv);
+  return PROP_SOFT;
+}
+function propBuildCaps(i,m){
+  m.caps=[];m.shadow=null;
+  var defs=CAPDEF[i]||[];
+  for(var d=0;d<defs.length;d++){
+    var D=defs[d],geo;
+    if(D.t==='cyl')geo=new THREE.CylinderGeometry(D.r,D.r,D.h,10,1);
+    else geo=new THREE.BoxGeometry(D.w,D.h,D.d);
+    var mat=new THREE.MeshLambertMaterial({color:D.c});
+    var im=new THREE.InstancedMesh(geo,mat,PROP.cap);
+    im.frustumCulled=false;im.castShadow=false;im.receiveShadow=false;im.count=0;
+    T3.scene.add(im);
+    m.caps.push({im:im,D:D});
+  }
+  var pg=new THREE.PlaneGeometry(1,1);pg.rotateX(-Math.PI/2);
+  var sm=new THREE.MeshBasicMaterial({map:propSoftTex(),transparent:true,depthWrite:false});
+  var si=new THREE.InstancedMesh(pg,sm,PROP.cap);
+  si.frustumCulled=false;si.castShadow=false;si.receiveShadow=false;si.renderOrder=-1;si.count=0;
+  T3.scene.add(si);
+  m.shadow=si;
+}
+
 // built lazily: this file is parsed before three.min.js has loaded, and constructing a THREE object
 // at parse time throws and kills every declaration after it (which is why the props loaded but
 // nothing was ever placed)
@@ -3876,6 +3947,9 @@ function propTick(){
   if(!PROP.ready&&!PROP.tried)propLoad();
   if(!PROP.ready||!T3||!T3.ready)return;
   for(var i=0;i<PROP.mesh.length;i++)PROP.mesh[i].im.count=0;
+  for(var i2=0;i2<PROP.models.length;i2++){var _m=PROP.models[i2];if(!_m)continue;
+    for(var c2=0;c2<(_m.caps||[]).length;c2++)_m.caps[c2].im.count=0;
+    if(_m.shadow)_m.shadow.count=0;}
   if(window.__CENSUS)window.__CENSUS.prop=0;
   var n=PROP.mesh.length;if(!n)return;
   var slots=new Array(n);for(var q=0;q<n;q++)slots[q]=0;
@@ -3901,13 +3975,34 @@ function propTick(){
         PROP_M.compose(PROP_P,PROP_Q,PROP_S);
         o.im.setMatrixAt(o.im.count++,PROP_M);
       }
+      // the prop's real size in metres, so a cap authored at unit height lands on its top
+      var hw=(md.hh||1)*s;
+      for(var cc=0;cc<(md.caps||[]).length;cc++){
+        var cp=md.caps[cc];
+        if(cp.im.count>=PROP.cap)continue;
+        PROP_Q.setFromAxisAngle(PROP_UP,yaw);
+        PROP_P.set(pr.x+(cp.D.x||0)*hw,p.y+(cp.D.y||0)*hw,pr.z);
+        PROP_S.set(hw,hw,hw);
+        PROP_M.compose(PROP_P,PROP_Q,PROP_S);
+        cp.im.setMatrixAt(cp.im.count++,PROP_M);
+      }
+      if(md.shadow&&md.shadow.count<PROP.cap){
+        PROP_Q.setFromAxisAngle(PROP_UP,0);
+        PROP_P.set(pr.x,p.y+0.010,pr.z);
+        PROP_S.set(hw*1.75,1,hw*1.75);
+        PROP_M.compose(PROP_P,PROP_Q,PROP_S);
+        md.shadow.setMatrixAt(md.shadow.count++,PROP_M);
+      }
     }
   }
   if(window.__CENSUS){var _pc=0;for(var ci2=0;ci2<PROP.mesh.length;ci2++)_pc+=PROP.mesh[ci2].im.count;window.__CENSUS.prop=_pc;}
   for(var mi=0;mi<PROP.mesh.length;mi++)PROP.mesh[mi].im.instanceMatrix.needsUpdate=true;
+  for(var mi2=0;mi2<PROP.models.length;mi2++){var _m2=PROP.models[mi2];if(!_m2)continue;
+    for(var c3=0;c3<(_m2.caps||[]).length;c3++)_m2.caps[c3].im.instanceMatrix.needsUpdate=true;
+    if(_m2.shadow)_m2.shadow.instanceMatrix.needsUpdate=true;}
 }
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="a81df074 196891">r296 · 00:21 · a81df074</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="e565f1df 202148">r304 · 00:38 · e565f1df</div>
 </body>
 </html>
