@@ -193,8 +193,9 @@ var SKY_FS=[
 'vec3 c=mix(hor,top,pow(clamp(vUv.y,0.0,1.0),0.85));',
 'float d=length(vec2((vUv.x-uSunP.x)*uAspect,vUv.y-uSunP.y));',
 'float g=exp(-d*d*5.0/max(uSunS,0.001))*0.28;',
-'c+=sun*g;',
-'c+=sun*smoothstep(uSunS*0.9,uSunS*0.55,d)*0.55;',
+'float sb=max(max(c.r,c.g),c.b);float sk=clamp(1.18-sb,0.28,1.0);',
+'c+=sun*g*sk;',
+'c+=sun*smoothstep(uSunS*0.9,uSunS*0.55,d)*0.62*sk;',
 'if(uStars>0.5){vec2 gq=floor(vUv*vec2(150.0,190.0));float h=hash(gq);',
 'float tw=0.55+0.45*sin(uTime*2.0+h*40.0);',
 'c+=vec3(step(0.9935,h)*tw*clamp(1.0-vUv.y*0.4,0.0,1.0));}',
@@ -869,14 +870,14 @@ function updatePlayer(dt){
   if(P.grounded){
     if(groundY===null||Math.abs(P.y-groundY)>0.6){
       P.grounded=false;P.vy=Math.min(P.vy,0);
-    }else{P.y=groundY;CAM.goodY=P.y+6.2;CAM.goodZ=P.z+10.4;}
+    }else{P.y=groundY;CAM.goodY=P.y+6.2;CAM.goodZ=P.z+10.4;CAM.goodX=CAM.x;CAM.goodTY=P.y+0.2;CAM.goodTZ=P.z-11.0;}
   }
   if(!P.grounded){
     P.vy-=G*dt;
     P.y+=P.vy*dt;
     var p2=platformAt(P.x,P.z);
     if(p2&&P.vy<=0&&P.y<=p2.y+0.02&&P.y>p2.y-0.9){
-      P.y=p2.y;P.grounded=true;P.jumps=0;P.vy=0;CAM.goodY=P.y+6.2;CAM.goodZ=P.z+10.4;
+      P.y=p2.y;P.grounded=true;P.jumps=0;P.vy=0;CAM.goodY=P.y+6.2;CAM.goodZ=P.z+10.4;CAM.goodX=CAM.x;CAM.goodTY=P.y+0.2;CAM.goodTZ=P.z-11.0;
       if(P.wantSlide){P.slide=0.8;P.wantSlide=false;}
       CAM.shake=Math.min(1,0.35+0.5*Math.min(1,P.vy*-0.05+0.2));CAM.shakeT=0.18;
       sLand();dust(P.x,P.y,P.z,6);
@@ -953,9 +954,12 @@ function die(reason){
   if(!P.alive)return;
   P.alive=false;P.deathReason=reason;
   CAM.shake=1.1;CAM.shakeT=0.5;
-  CAM.deathX=P.x*0.24;
-  CAM.deathY=(CAM.goodY!==undefined)?CAM.goodY:Math.max(CAM.y,P.y+6.4);
-  CAM.deathZ=(CAM.goodZ!==undefined)?CAM.goodZ:P.z+10.4;
+  CAM.deathX=(CAM.goodX!==undefined)?CAM.goodX:CAM.x;
+  CAM.deathY=(CAM.goodY!==undefined)?Math.min(Math.max(CAM.y,CAM.goodY-0.4),CAM.goodY+1.2):Math.max(CAM.y,P.y+6.4);
+  CAM.deathZ=(CAM.goodZ!==undefined)?CAM.goodZ:CAM.z;
+  CAM.deathTX=(CAM.goodX!==undefined)?P.x*0.24:CAM.deathX;
+  CAM.deathTY=(CAM.goodTY!==undefined)?CAM.goodTY:P.y+0.2;
+  CAM.deathTZ=(CAM.goodTZ!==undefined)?CAM.goodTZ:P.z-11.0;
   onDeath();
   try{sDie();}catch(e){}
   try{spark(P.x,P.y+0.9,P.z,[255,140,80],18);}catch(e){}
@@ -1094,15 +1098,19 @@ function updateCamera(dt){
     return;
   }
   if(!P.alive&&CAM.deathY!==undefined){
-    CAM.x+=(P.x*0.4-CAM.x)*Math.min(1,dt*6.5);
-    CAM.y=CAM.deathY;CAM.z=CAM.deathZ;
+    CAM.x=CAM.deathX;CAM.y=CAM.deathY;CAM.z=CAM.deathZ;
     if(CAM.shake>0)CAM.shake=Math.max(0,CAM.shake-dt*3.2);
     return;
   }
   var tx=P.x*0.4, ty=P.y+6.2, tz=P.z+10.4;
-  if(CAM.goodY!==undefined&&P.y<CAM.goodY-6){ty=CAM.goodY-1.0;CAM.y+=(CAM.goodY-CAM.y)*Math.min(1,dt*8);}
+  if(CAM.goodY!==undefined&&P.y<CAM.goodY-6){
+    ty=CAM.goodY-0.6;
+    CAM.z+=((P.z+4.5)-CAM.z)*Math.min(1,dt*6);
+  }
   var k=Math.min(1,dt*6.5);
-  CAM.x+=(tx-CAM.x)*k;CAM.y+=(ty-CAM.y)*Math.min(1,dt*4.2);CAM.z=tz;
+  CAM.x+=(tx-CAM.x)*k;CAM.y+=(ty-CAM.y)*Math.min(1,dt*4.2);
+  if(!(CAM.goodY!==undefined&&P.y<CAM.goodY-6))CAM.z=tz;
+  if(CAM.goodY!==undefined&&CAM.y<CAM.goodY-0.4)CAM.y=CAM.goodY-0.4;
   if(CAM.shake>0){CAM.shake=Math.max(0,CAM.shake-dt*3.2);}
 }
 /* ================= audio (procedural, no files) ================= */
@@ -1312,6 +1320,7 @@ function startGame(){
 }
 function onDeath(){
   STATE='dead';
+  if(window.__SIM)return;              // test harness: never touch the real save or the UI
   var d=Math.floor(P.dist);
   var isBest=d>SAVE.best;
   if(isBest)SAVE.best=d;
@@ -1430,8 +1439,8 @@ function render(){
   var ex=CAM.x+sx,ey=CAM.y+sy,ez=CAM.z;
   var tx=P.x*0.24,ty=P.y+0.2,tz=P.z-11.0;
   if(window.__CLOSE){tx=P.x*0.9;ty=P.y+1.05;tz=P.z-1.6;}
-  if(!P.alive&&CAM.deathY!==undefined){tx=CAM.deathX||0;ty=P.y+1.4;tz=P.z-3.0;}
-  else if(CAM.goodY!==undefined&&P.y<CAM.goodY-6){ty=P.y+1.6;tz=P.z-3.0;}
+  if(!P.alive&&CAM.deathY!==undefined){tx=(CAM.deathTX!==undefined)?CAM.deathTX:CAM.deathX;ty=(CAM.deathTY!==undefined)?CAM.deathTY:CAM.deathY-6;tz=(CAM.deathTZ!==undefined)?CAM.deathTZ:CAM.deathZ-16;}
+  else if(CAM.goodY!==undefined&&P.y<CAM.goodY-6){ty=P.y+1.6;tz=P.z-2.0;}
   if(window.__CAM){var C=window.__CAM;ex=C[0];ey=C[1];ez=C[2];tx=C[3];ty=C[4];tz=C[5];}
   lookAt(view,ex,ey,ez,tx,ty,tz,0,1,0);
   camPos=[ex,ey,ez];
@@ -1663,6 +1672,9 @@ window.__TEST={
     best:Math.round(SAVE.best),theme:W.themeIdx,plats:W.plats.length,coins:W.coins.length,
     state:STATE,fps:FPS.n>0?Math.round(FPS.n/FPS.t):0,reason:P.deathReason||''};},
   sim:function(seconds,seed){
+    var snap=null;try{snap=JSON.stringify(SAVE);}catch(e){}
+    var ls=null;try{ls=localStorage.getItem('sotouh_v1');}catch(e){}
+    window.__SIM=true;
     this.setSeed(seed||1234);
     window.__AUTO=true;
     resetPlayer();
@@ -1688,6 +1700,9 @@ window.__TEST={
       }
     }
     window.__AUTO=false;
+    window.__SIM=false;
+    try{if(snap)SAVE=JSON.parse(snap);}catch(e){}
+    try{if(ls===null)localStorage.removeItem('sotouh_v1');else localStorage.setItem('sotouh_v1',ls);}catch(e){}
     return {maxDist:Math.round(maxD),deaths:deaths,steps:n,theme:W.themeIdx};
   },
   validate:function(){return validateWorld();},
