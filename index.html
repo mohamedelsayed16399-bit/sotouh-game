@@ -1125,6 +1125,8 @@ var P={lane:1,x:0,y:0,vy:0,z:0,dist:0,grounded:true,jumps:0,slide:0,alive:true,
 var CAM={x:0,y:4,z:8,shake:0,shakeT:0,fov:1.02};
 var PARTS=[];
 var MILE=[100,250,500,1000,2000];   // milestones a run can hit, in order
+var COYOTE=0.10;      // walking off a ledge still counts as standing on it this long
+var JUMP_BUFFER=0.12; // a tap this long before landing still jumps when you land
 var SAVE={money:0,gems:0,best:0,up:{spd:0,dj:0,mag:0,sh:0},sound:true};
 
 function upVal(k){return SAVE.up[k]||0;}
@@ -1162,10 +1164,13 @@ function doJump(power){
     P.vy=JUMP_MIN+(JUMP_MAX-JUMP_MIN)*clamp(power,0,1);
     P.grounded=false;P.jumps=1;P.slide=0;
     sJump();
-  }else if(P.jumps<=(canDbl?2:1)&&(canDbl?P.jumps<2:P.jumps<1)){
+  }else if(canDbl?(P.jumps<2):(P.jumps<1&&P.coyote<=COYOTE)){
     P.vy=(JUMP_MAX*0.86)+(canDbl?1.2:0);
     P.jumps++;P.slide=0;
     sJump(true);
+  }else{
+    // nothing to jump off: keep the tap for a moment instead of throwing it away
+    P.jumpBuf=JUMP_BUFFER;P.bufPower=power;
   }
 }
 function doSlide(){
@@ -1180,6 +1185,9 @@ function moveLane(d){
 
 function updatePlayer(dt){
   if(!P.alive)return;
+  if(P.coyote===undefined){P.coyote=0;P.jumpBuf=0;P.bufPower=0.92;}
+  if(P.grounded)P.coyote=0;else P.coyote+=dt;
+  if(P.jumpBuf>0)P.jumpBuf-=dt;
   var v=speedAt(P.dist)*speedMul();
   P.z-=v*dt;
   P.dist=Math.max(0,-P.z+0);
@@ -1201,10 +1209,14 @@ function updatePlayer(dt){
     if(p2&&P.vy<=0&&P.y<=p2.y+0.02&&P.y>p2.y-0.9){
       P.y=p2.y;P.grounded=true;P.jumps=0;P.vy=0;P.lastY=P.y;CAM.goodY=P.y+6.2;CAM.goodZ=P.z+10.4;CAM.goodX=CAM.x;CAM.goodTY=P.y+3.0;CAM.goodTZ=P.z-16.0;
       if(P.wantSlide){P.slide=0.8;P.wantSlide=false;}
+      // a tap that landed just before touchdown is used on the frame you land
+      if(P.jumpBuf>0){var bp=P.bufPower;P.jumpBuf=0;doJump(bp);}
       CAM.shake=Math.min(1,0.35+0.5*Math.min(1,P.vy*-0.05+0.2));CAM.shakeT=0.18;
       sLand();dust(P.x,P.y,P.z,6);
     }
   }
+  // standing on a roof with a tap still in hand from the last 0.12s: use it now
+  if(P.grounded&&P.jumpBuf>0){var bp2=P.bufPower;P.jumpBuf=0;doJump(bp2);}
   if(P.y<(P.lastY!==undefined?P.lastY-7.5:-30)||P.y<-30){die('سقطت');return;}
   if(P.slide>0){P.slide-=dt;if(P.slide<0)P.slide=0;}
   // obstacles
@@ -1609,7 +1621,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r97 · 12:15';
+var BUILD='r100 · 12:20';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -1761,7 +1773,7 @@ function showRecord(){
   try{sRecord();}catch(e){}
 }
 function startGame(){
-  P.best0=SAVE.best;P.money0=SAVE.money;P.gems0=SAVE.gems;P.recHit=false;P.msIdx=0;recT=0;if(el('rec'))el('rec').classList.remove('on');
+  P.best0=SAVE.best;P.money0=SAVE.money;P.gems0=SAVE.gems;P.recHit=false;P.msIdx=0;P.coyote=0;P.jumpBuf=0;recT=0;if(el('rec'))el('rec').classList.remove('on');
   lastAutoSave=0;
   startLoop();
   audioResume();
@@ -2437,6 +2449,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else boot();
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r97 · 12:15</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r100 · 12:20</div>
 </body>
 </html>
