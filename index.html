@@ -1451,7 +1451,7 @@ function updateCamera(dt){
   if(CAM.shake>0){CAM.shake=Math.max(0,CAM.shake-dt*3.2);}
 }
 /* ================= audio (procedural, no files) ================= */
-var AUD={ctx:null,on:true,master:null,music:null,sfx:null,next:0,step:0,timer:null,started:false};
+var AUD={ctx:null,on:true,master:null,music:null,sfx:null,next:0,step:0,timer:null,started:false,suspended:false};
 function audioInit(){
   if(AUD.ctx)return;
   var C=window.AudioContext||window.webkitAudioContext;
@@ -1465,7 +1465,18 @@ function audioInit(){
     AUD.timer=setInterval(schedMusic,25);
   }catch(e){AUD.ctx=null;AUD.on=false;}
 }
-function audioResume(){try{audioInit();if(AUD.ctx&&AUD.ctx.state==='suspended')AUD.ctx.resume();}catch(e){}}
+function audioResume(){try{audioInit();if(AUD.ctx&&AUD.ctx.state==='suspended')AUD.ctx.resume();AUD.suspended=false;}catch(e){}}
+/* the phone locking or another app coming on top stops the frame loop but NOT the audio graph:
+   the music kept playing out of the speaker in the background. suspend it with the page. */
+function audioPark(){
+  try{if(AUD.ctx&&AUD.ctx.state==='running'){AUD.ctx.suspend();AUD.suspended=true;}}catch(e){}
+}
+function audioWake(){
+  try{if(AUD.ctx&&AUD.suspended){AUD.next=AUD.ctx.currentTime+0.08;AUD.ctx.resume();AUD.suspended=false;}}catch(e){}
+}
+document.addEventListener('visibilitychange',function(){
+  if(document.hidden)audioPark();else audioWake();
+},false);
 function setSound(on){
   AUD.on=on;SAVE.sound=on;
   if(AUD.master)AUD.master.gain.value=on?0.9:0.0;
@@ -1570,7 +1581,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r76 · 10:03';
+var BUILD='r77 · 10:31';
 
 function loadGame(){
   try{
@@ -2292,6 +2303,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else boot();
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r76 · 10:03</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r77 · 10:31</div>
 </body>
 </html>
