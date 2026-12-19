@@ -376,13 +376,19 @@ function matCell(nx,ny,nz){
 }
 var vbuf=new Float32Array(MAXV*VSTRIDE), vn=0;
 var vbuf2=new Float32Array(MAXV2*VSTRIDE), vn2=0;
+// static quads that carry alpha below 1 (prop contact shadows, drain rings, kerb shadow). They cannot
+// live in the opaque batch: the shader writes vA into gl_FragColor.a, so a batch drawn with BLEND off
+// renders them solid. They get their own batch, drawn after the opaque one with blending on and no
+// depth writes, so the world never pays for blending it does not need.
+var vbuf3=new Float32Array(MAXV*VSTRIDE), vn3=0, MAXV3=MAXV;
 function ensureCap(need,dyn){
-  var cap=dyn?MAXV2:MAXV;
+  var a3=(dyn===2);
+  var cap=a3?MAXV3:(dyn?MAXV2:MAXV);
   if(need<=cap)return;
   var ncap=cap;while(ncap<need)ncap*=2;
   var nb=new Float32Array(ncap*VSTRIDE);
-  nb.set(dyn?vbuf2:vbuf);
-  if(dyn){vbuf2=nb;MAXV2=ncap;}else{vbuf=nb;MAXV=ncap;}
+  nb.set(a3?vbuf3:(dyn?vbuf2:vbuf));
+  if(a3){vbuf3=nb;MAXV3=ncap;}else if(dyn){vbuf2=nb;MAXV2=ncap;}else{vbuf=nb;MAXV=ncap;}
 }
 var PIXEL_BUDGET=720000;
 // internal render scale (1.0 = native). 0.78 = 61% of the pixels, upscaled by CSS.
@@ -390,7 +396,7 @@ var PIXEL_BUDGET=720000;
 // measurement can compare the two paths in ONE lease and one tab, by changing the query string.
 var CUT_OLD=/[?&]cut=old/.test(location.search);
 var RES_SCALE=/[?&]rs=([0-9.]+)/.test(location.search)?parseFloat(RegExp.$1):0.78;
-var gbuf,g2buf;
+var gbuf,g2buf,g3buf;
 
 function initGL(){
   if(!GL_OK)return;
@@ -421,14 +427,14 @@ function initGL(){
     skyTexU[k]=gl.getUniformLocation(progSkyTex,k);});
   skyBuf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,skyBuf);
   gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,-1,1,1,-1,1,1]),gl.STATIC_DRAW);
-  gbuf=gl.createBuffer();g2buf=gl.createBuffer();
+  gbuf=gl.createBuffer();g2buf=gl.createBuffer();g3buf=gl.createBuffer();
   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
   gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);
 }
 
 /* ---------- geometry batch ---------- */
-function resetStatic(){vn=0;}
+function resetStatic(){vn=0;vn3=0;}
 function resetDyn(){vn2=0;}
 
 // one low warm sun: ~33 degrees elevation, off to the left and slightly in front, so every
@@ -470,8 +476,10 @@ function uvFor(p,cell){
 }
 var QUVN=0;
 function quad(p0,p1,p2,p3,col,l,dyn,alpha){
-  ensureCap((dyn?vn2:vn)+6,dyn);
-  var arr=dyn?vbuf2:vbuf,n=dyn?vn2:vn;
+  var _a=(alpha===undefined?1:alpha);
+  var _m=dyn?1:(_a<1?2:0);                 // 0 = opaque static, 1 = dynamic, 2 = alpha static
+  ensureCap((_m===1?vn2:(_m===2?vn3:vn))+6,_m===1?true:(_m===2?2:false));
+  var arr=_m===1?vbuf2:(_m===2?vbuf3:vbuf),n=_m===1?vn2:(_m===2?vn3:vn);
   // face normal decides the projection axis and the atlas cell (floor vs wall)
   var ax=p1[0]-p0[0],ay=p1[1]-p0[1],az=p1[2]-p0[2];
   var bx=p2[0]-p0[0],by=p2[1]-p0[1],bz=p2[2]-p0[2];
@@ -482,7 +490,7 @@ function quad(p0,p1,p2,p3,col,l,dyn,alpha){
   var q0=uvFor(p0,cell),q1=uvFor(p1,cell),q2=uvFor(p2,cell),q3=uvFor(p3,cell);
   n=addTri(arr,n,p0,p1,p2,col,l,alpha,[q0[0],q0[1],q1[0],q1[1],q2[0],q2[1]]);
   n=addTri(arr,n,p0,p2,p3,col,l,alpha,[q0[0],q0[1],q2[0],q2[1],q3[0],q3[1]]);
-  if(dyn)vn2=n;else vn=n;
+  if(_m===1)vn2=n;else if(_m===2)vn3=n;else vn=n;
 }
 /* axis-aligned box; skipBottom default true */
 function box(cx,cy,cz,sx,sy,sz,col,l,skipBottom){
@@ -553,6 +561,9 @@ function gdisc(cx,cy,cz,rx,rz,col,alpha,seg,ang){
     vn2=addTri(vbuf2,vn2,[cx,cy,cz],p1,p2,col,1.0,alpha);
   }
 }
+// One fan, alpha falling from the centre to nothing at the rim: a soft shadow with no layers, so it
+// cannot band, and one draw instead of six. addTri takes a single alpha for all three vertices, so
+// this writes the vertices itself.
 function disc(x,y,z,rx,ry,col,l,alpha){
   var seg=9,cr=camRight,cu=camUp;
   FLAT=1;
@@ -737,7 +748,7 @@ function texLoad(){
 }
 
 var STATIC_DIRTY=true;                     // the static batch only changes when the world rebuilds
-function drawBatch(arr,count,buf,mvp,campos,th,cached){
+function drawBatch(arr,count,buf,mvp,campos,th,cached,blend,noDepth){
   if(count<=0)return;
   var cap=arr.length/VSTRIDE;
   if(count>cap)count=cap-(cap%3);          // never ask GL for memory we did not upload
@@ -772,8 +783,9 @@ function drawBatch(arr,count,buf,mvp,campos,th,cached){
   // alpha below 1 (the prop contact shadows, the drain rings, the kerb shadow) was drawn OPAQUE.
   // That is the hard dark plate under a crate or a bin: not geometry, not the shadow map, and not
   // sunShadow — a blended quad with the blend state missing. Set the state this draw needs.
-  if(!window.__NOBLENDSTATIC){gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);}
+  if(blend){gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(!noDepth);}
   gl.drawArrays(gl.TRIANGLES,0,count);
+  if(blend){gl.disable(gl.BLEND);gl.depthMask(true);}
   FRAME_STATS.calls++;FRAME_STATS.verts+=count;
 }
 /* ================= world / track ================= */
@@ -2193,7 +2205,7 @@ function drawShadow(){
   var SHC=[40,34,44];
   for(var li=0;li<6;li++){
     var k=1-li*0.14;
-    var aa=a*0.30;
+    var aa=a*0.55;
     gdisc(cx,y+0.004+li*0.0015,cz,r*1.42*k,r*0.78*k,SHC,aa,22,ang);          // body
     gdisc(cx-dx*r*0.95,y+0.004+li*0.0015,cz-dz*r*0.95,r*0.52*k,r*0.44*k,SHC,aa,16,ang); // head end
   }
@@ -2386,7 +2398,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0,LASTFRAME_T=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r304 · 00:38';
+var BUILD='r313 · 00:56';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -2846,22 +2858,24 @@ function render(){
     // legacy path verbatim and threeRender comes last.
     gl.useProgram(prog);
     drawBatch(vbuf,vn,gbuf,mvp,camPos,th,true);
+    drawBatch(vbuf3,vn3,g3buf,mvp,camPos,th,false,true,true);   // blended statics: shadows, rings, kerb
     resetDyn();
     drawShadow();
     if(!CHAR.ready)drawPlayer();     // the box man only stands in until the rig is loaded
     drawCoins(GAME_T);
     drawParts();
-    drawBatch(vbuf2,vn2,g2buf,mvp,camPos,th);
+    drawBatch(vbuf2,vn2,g2buf,mvp,camPos,th,false,true,false);
     threeRender(ex,ey,ez,tx,ty,tz);
   }else{
   gl.useProgram(prog);
   drawBatch(vbuf,vn,gbuf,mvp,camPos,th,true);
+  drawBatch(vbuf3,vn3,g3buf,mvp,camPos,th,false,true,true);
   resetDyn();
   drawShadow();
   drawPlayer();
   drawCoins(GAME_T);
   drawParts();
-  drawBatch(vbuf2,vn2,g2buf,mvp,camPos,th);
+  drawBatch(vbuf2,vn2,g2buf,mvp,camPos,th,false,true,false);
   }
   drawSky(th);                 // last, depth-tested: only the sky that is actually visible is shaded
   if(window.TEX&&TEX.on&&STATE==='play'){
@@ -3897,7 +3911,9 @@ function propBuild(){
    and a step crate for the bin — authored at unit height and scaled per instance, so it costs one
    draw call per shape and needs no edit to the CC0 files. */
 var CAPDEF={
-  0:[{t:'cyl',r:0.30,h:0.08,y:0.93,c:0xa89a86},{t:'box',w:0.07,h:0.30,d:0.07,x:0.22,y:0.98,c:0x8d8478}],
+  // No tank cap: the CC0 tank model already reads as a tank (main said so), and my lid disc sat
+  // above the model's own top edge and read as a dark pan floating over the parapet. The two props
+  // that read as plain boxes are the bin and the crate, so they are the two that get a cap.
   2:[{t:'box',w:0.86,h:0.07,d:0.76,y:0.95,c:0x9aa0a6}],
   3:[{t:'box',w:0.70,h:0.06,d:0.70,y:0.94,c:0xbfb8a8},{t:'box',w:0.34,h:0.24,d:0.34,x:0.40,y:0.12,c:0xa8a294}]
 };
@@ -4003,6 +4019,6 @@ function propTick(){
 }
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="e565f1df 202148">r304 · 00:38 · e565f1df</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="1df92fba 203624">r313 · 00:56 · 1df92fba</div>
 </body>
 </html>
