@@ -945,6 +945,7 @@ function die(reason){
   if(!P.alive)return;
   P.alive=false;P.deathReason=reason;
   CAM.shake=1.1;CAM.shakeT=0.5;sDie();
+  CAM.deathX=P.x*0.24;
   CAM.deathY=(CAM.goodY!==undefined)?CAM.goodY:Math.max(CAM.y,P.y+6.4);
   CAM.deathZ=(CAM.goodZ!==undefined)?CAM.goodZ:P.z+12.2;
   spark(P.x,P.y+0.9,P.z,[255,140,80],18);
@@ -1089,6 +1090,7 @@ function updateCamera(dt){
     return;
   }
   var tx=P.x*0.4, ty=P.y+7.2, tz=P.z+12.2;
+  if(CAM.goodY!==undefined&&P.y<CAM.goodY-10){ty=CAM.goodY-1.5;}
   var k=Math.min(1,dt*6.5);
   CAM.x+=(tx-CAM.x)*k;CAM.y+=(ty-CAM.y)*Math.min(1,dt*4.2);CAM.z=tz;
   if(CAM.shake>0){CAM.shake=Math.max(0,CAM.shake-dt*3.2);}
@@ -1412,6 +1414,8 @@ function render(){
   var ex=CAM.x+sx,ey=CAM.y+sy,ez=CAM.z;
   var tx=P.x*0.24,ty=P.y+0.2,tz=P.z-11.0;
   if(window.__CLOSE){tx=P.x*0.9;ty=P.y+1.05;tz=P.z-1.6;}
+  if(!P.alive&&CAM.deathY!==undefined){tx=CAM.deathX||0;ty=CAM.deathY-9;tz=CAM.deathZ-24;}
+  else if(CAM.goodY!==undefined&&P.y<CAM.goodY-10){ty=CAM.goodY-6.0;}
   if(window.__CAM){var C=window.__CAM;ex=C[0];ey=C[1];ez=C[2];tx=C[3];ty=C[4];tz=C[5];}
   lookAt(view,ex,ey,ez,tx,ty,tz,0,1,0);
   camPos=[ex,ey,ez];
