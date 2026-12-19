@@ -520,9 +520,9 @@ function mkPlatform(zStart,y,dist,safeStart){
     if(prevZ-z<6.5)continue;
     var r=rnd();
     if(dist<120){continue;}                       // first 120m: pure gap-running, no obstacles
-    if(r<0.13&&z>p.z1+12.0){ // overhead bar spanning all lanes -> slide
+    if(r<0.30&&z>p.z1+10.5){ // overhead bar spanning all lanes -> slide (raised: the slide must actually appear)
       p.obs.push({t:'bar',lane:-1,z:z,w:9.0,h:0.9,yb:1.15,yt:2.1,col:th.accent[Math.floor(rnd()*4)]});
-    }else if(r<0.34&&z>p.z1+10.0){ // full-width low crate -> jump
+    }else if(r<0.50&&z>p.z1+10.0){ // full-width low crate -> jump
       p.obs.push({t:'crate',lane:-1,z:z,w:6.2,h:0.85,d:1.1,col:[150,104,66]});
     }else if(r<0.62){ // two lanes blocked, one always free
       var free=Math.floor(rnd()*3);
@@ -1383,7 +1383,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r31 · 05:44';
+var BUILD='r33 · 05:46';
 
 function loadGame(){
   try{
@@ -1945,6 +1945,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else boot();
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r31 · 05:44</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r33 · 05:46</div>
 </body>
 </html>
