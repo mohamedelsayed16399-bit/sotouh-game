@@ -505,7 +505,11 @@ function wallX(x,y0,y1,z0,z1,col,l,dyn){
 }
 /* prism / cylinder */
 function cyl(cx,cy,cz,r,h,seg,col,l,topCol){
-  seg=seg||10;var y0=cy,y1=cy+h;
+  seg=seg||10;
+  // A drum 0.5 m across, seen from a camera running past it, does not need 10 segments: at 6 the
+  // silhouette is the same and it costs 40% fewer vertices. Big tanks keep their 10.
+  if(r<0.75&&seg>6)seg=6;
+  var y0=cy,y1=cy+h;
   for(var i=0;i<seg;i++){
     var a0=i/seg*Math.PI*2,a1=(i+1)/seg*Math.PI*2;
     var x0=cx+Math.cos(a0)*r,z0=cz+Math.sin(a0)*r,x1=cx+Math.cos(a1)*r,z1=cz+Math.sin(a1)*r;
@@ -1634,7 +1638,8 @@ function drawUnderBuilding(p,th){
       if(wx>x1-0.55)continue;
       var zz=zf-0.04;
       quad([wx-0.4,wy,zz],[wx+0.4,wy,zz],[wx+0.4,wy+1.25,zz],[wx-0.4,wy+1.25,zz],wc,1.0);
-      if(r%2===0&&!th.stars)box(wx,wy-0.14,zz-0.32,1.1,0.12,0.55,shade(fc,1.06),1.0);
+      // the sill is a ledge seen from the front and above: a plate, not a 30-vertex solid
+      if(r%2===0&&!th.stars)plate(wx-0.55,wx+0.55,zz-0.6,zz-0.04,wy-0.14,shade(fc,1.06),1.0);
     }
   }
   for(var r2=0;r2<4;r2++){
@@ -2353,7 +2358,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0,LASTFRAME_T=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r276 · 23:21';
+var BUILD='r277 · 23:25';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -3843,6 +3848,6 @@ function propTick(){
 }
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="d28602e4 192919">r276 · 23:21 · d28602e4</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="5442f324 193231">r277 · 23:25 · 5442f324</div>
 </body>
 </html>
