@@ -161,6 +161,12 @@ h1{font-size:44px;font-weight:900;color:#ffe9a8;letter-spacing:2px;
       <button class="btn ghost" id="btnBack">رجوع</button>
     </div>
 
+    <div class="screen hide" id="pause">
+      <div class="title2">وقفنا شوية</div>
+      <div class="sub">اللعبة واقفة. مفيش حاجة هتحصل لحد ما تدوس كمّل.</div>
+      <button class="btn" id="btnResume">كمّل</button>
+    </div>
+
     <div class="screen hide" id="over">
       <div class="title2" id="overTitle">خلصت الجولة</div>
       <div class="stats">
@@ -1682,7 +1688,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r157 · 15:55';
+var BUILD='r159 · 16:01';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -1859,6 +1865,7 @@ function showRecord(){
   try{sRecord();}catch(e){}
 }
 function startGame(){
+  PAUSED=false;try{el('pause').classList.add('hide');}catch(e){}   // a new run never starts frozen
   P.best0=SAVE.best;P.money0=SAVE.money;P.gems0=SAVE.gems;P.recHit=false;P.msIdx=0;P.coyote=0;P.jumpBuf=0;recT=0;if(el('rec'))el('rec').classList.remove('on');
   lastAutoSave=0;
   // a new run must not inherit the last one's popups: the combo chip and the record banner
@@ -2167,6 +2174,24 @@ function perfTick(raw){
 
 /* ---------- loop ---------- */
 var lastT=0,loopRunning=false,CV_SHOWN=false;
+/* leaving the game (call, WhatsApp, notification shade) must stop the clock, not kill the run.
+   Resuming is explicit: the player taps كمّل. */
+var PAUSED=false;
+function pauseGame(){
+  if(PAUSED||STATE!=='play')return;
+  if(window.__SIM||window.__NOPAUSE)return;          // harnesses drive the sim by hand
+  PAUSED=true;
+  try{el('pause').classList.remove('hide');}catch(e){}
+  try{el('btnJump').classList.remove('act');el('btnSlide').classList.remove('act');}catch(e){}
+  T.active=false;                                   // a finger that never lifted is not still dragging
+  try{sClick();}catch(e){}
+}
+function resumeGame(){
+  if(!PAUSED)return;
+  PAUSED=false;lastT=0;                             // the gap between frames is not game time
+  try{el('pause').classList.add('hide');}catch(e){}
+  try{sClick();}catch(e){}
+}
 function startLoop(){if(loopRunning)return;loopRunning=true;lastT=0;requestAnimationFrame(loop);}
 function loop(ts){
   if(!lastT)lastT=ts;
@@ -2174,6 +2199,7 @@ function loop(ts){
   var dt=raw;
   if(dt>0.05)dt=0.05;
   if(dt<=0)dt=0.016;
+  if(PAUSED){render();requestAnimationFrame(loop);return;}   // paused: no clock, no physics
   GAME_T+=dt;                                  // the clock the renderer reads (never performance.now)
   // fps counts REAL frame time: a clamped dt can never report slower than 20fps
   FPS.n++;FPS.t+=raw;FPS.sum+=raw;if(raw<FPS.min&&FPS.n>10)FPS.min=raw;
@@ -2532,7 +2558,10 @@ function boot(){
   // leaving the page is the moment the run has to be on disk
   document.addEventListener('visibilitychange',function(){
     if(document.hidden&&!window.__SIM){try{saveGame();}catch(e){}}
+    if(document.hidden)pauseGame();
   },false);
+  window.addEventListener('blur',function(){pauseGame();},false);
+  try{el('btnResume').onclick=function(){resumeGame();};}catch(e){}
   window.addEventListener('pagehide',function(){
     if(!window.__SIM){try{saveGame();}catch(e){}}
   },false);
@@ -2565,6 +2594,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else boot();
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50">r157 · 15:55</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50">r159 · 16:01</div>
 </body>
 </html>
