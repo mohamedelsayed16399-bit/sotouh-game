@@ -1534,7 +1534,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r60 · 07:52';
+var BUILD='r62 · 08:18';
 
 function loadGame(){
   try{
@@ -1644,7 +1644,12 @@ function tryRevive(){
   P.alive=true;P.falling=false;P.vy=0;
   P.y=pl.y;P.z=Math.min(pl.z0-3,Math.max(pl.z1+3,P.z));P.plat=pl;P.grounded=true;P.jumps=0;P.slide=0;
   P.impossible=0;CAM.deathY=undefined;CAM.goodY=undefined;CAM.shake=0;
-  W.obstacles=W.obstacles.filter(function(o){return !(o.z<P.z&&o.z>P.z-16);});
+  // clear the way ahead where obstacles actually live (p.obs on each roof), 16 m from the revive point
+  for(var ri=0;ri<W.plats.length;ri++){
+    var rp=W.plats[ri];
+    if(rp.z1>P.z+2||rp.z0<P.z-20)continue;
+    rp.obs=rp.obs.filter(function(o){return !(o.z<P.z+1&&o.z>P.z-16);});
+  }
   STATE='play';
   el('over').classList.remove('on');el('over').style.display='none';
   el('hud').classList.add('on');el('ctrls').classList.add('on');
@@ -2070,6 +2075,61 @@ function aiStep(dt){
   else if(a.t==='lane'){moveLane(a.d);AIDEC.act={t:'none'};}
 }
 
+/* ---------- read-only state for an outside bot ----------
+   Nothing here writes: it reads P, W and the constants and returns plain numbers.
+   A bot needs to know where it is, where the next roof is, and where the next thing that can hit it is. */
+// obstacles live on their roof (p.obs), not in W.obstacles - that array is never filled.
+// read them where the collision code reads them, or the list comes back empty every time.
+function obsAheadList(n){
+  var out=[];
+  for(var i=0;i<W.plats.length;i++){
+    var pp=W.plats[i];
+    if(pp.z1>P.z+4||pp.z0<P.z-70)continue;
+    for(var o=0;o<pp.obs.length;o++){
+      var ob=pp.obs[o];
+      var dz=P.z-ob.z;
+      if(dz<-1.5||dz>70)continue;
+      out.push({type:ob.t,lane:ob.lane,z:Math.round(ob.z*100)/100,ahead:Math.round(dz*100)/100,
+                w:ob.w,h:(ob.h!==undefined?ob.h:ob.yb),top:(ob.yt!==undefined?ob.yt:null),
+                d:ob.d||null,roofY:Math.round(pp.y*1000)/1000});
+    }
+  }
+  out.sort(function(a,b){return a.ahead-b.ahead;});
+  return out.slice(0,n||3);
+}
+function roofAt(z){
+  for(var i=0;i<W.plats.length;i++){var p=W.plats[i];if(z<=p.z0&&z>=p.z1)return p;}
+  return null;
+}
+function roofAfter(z){
+  var best=null;
+  for(var i=0;i<W.plats.length;i++){var p=W.plats[i];if(p.z0<z&&(best===null||p.z0>best.z0))best=p;}
+  return best;
+}
+function roofOut(p){return p?{z0:Math.round(p.z0*100)/100,z1:Math.round(p.z1*100)/100,y:Math.round(p.y*1000)/1000,
+  halfW:p.halfW,len:Math.round(p.len*100)/100}:null;}
+window.__ST=function(){
+  var cur=roofAt(P.z),nxt=roofAfter(P.z);
+  return {
+    t:Math.round(GAME_T*1000)/1000,
+    state:STATE,
+    player:{x:Math.round(P.x*1000)/1000,y:Math.round(P.y*1000)/1000,z:Math.round(P.z*1000)/1000,
+            vy:Math.round(P.vy*1000)/1000,dist:Math.round(P.dist*100)/100,lane:P.lane,
+            grounded:P.grounded,jumps:P.jumps,slide:P.slide,alive:P.alive,shield:P.shield,falling:P.falling},
+    roof:roofOut(cur),          // the roof under the player (null while over a gap)
+    nextRoof:roofOut(nxt),      // the roof the jump has to reach
+    gap:nxt&&cur?Math.round((cur.z1-nxt.z0)*100)/100:null,
+    nextObs:obsAheadList(1)[0]||null,
+    obsAhead:obsAheadList(4),
+    physics:{speed:Math.round(speedAt(P.dist)*speedMul()*1000)/1000,jumpMin:JUMP_MIN,jumpMax:JUMP_MAX,
+             gravity:G,doubleAdd:DOUBLE_ADD,laneX:LANES.slice()},
+    coins:W.coins.filter(function(c){return !c.got&&c.z<P.z+2&&c.z>P.z-30;}).length
+  };
+};
+/* live references, read-only by contract: handy for a bot that wants to scan everything itself */
+window.__PL=P;window.__OB=W.obstacles;window.__RF=W.plats;
+window.__ACT={jump:function(p){doJump(p);},slide:function(){doSlide();},lane:function(d){moveLane(d);}};
+
 /* ---------- test hooks ---------- */
 window.__TEST={
   setSeed:function(s){window.__FIXEDSEED=s;RNG=mulberry32(s);},
@@ -2145,6 +2205,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else boot();
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r60 · 07:52</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r62 · 08:18</div>
 </body>
 </html>
