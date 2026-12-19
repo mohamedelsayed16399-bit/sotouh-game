@@ -547,8 +547,7 @@ var BAR_EDGE_MIN=10.5;
 // seconds the sky and fog take to blend into the next theme
 var THEME_FADE=1.2;
 
-var THEMES=[
- {name:'مغرب',
+var THEMES=[ {name:'مغرب',
   skyTop:[44,28,72],skyHor:[255,146,104],sunCol:[255,138,58],sunX:0.74,sunY:0.76,sunSize:0.036,stars:0,
   fogCol:[214,160,142],fogS:98,fogE:245,
   floor:[[138,133,128],[160,154,148],[126,120,114]],
@@ -562,6 +561,13 @@ var THEMES=[
   wall:[[150,140,130],[132,124,104],[120,84,72],[86,124,124],[150,148,144],[112,86,76],[130,116,100]],
   prop:[[214,84,70],[58,124,200],[64,168,104]],
   gapMul:1.05,dens:1.15,accent:[[214,84,70],[58,124,200],[64,168,104],[236,196,64]]},
+ {name:'غبار',
+  skyTop:[150,110,86],skyHor:[224,170,120],sunCol:[255,198,124],sunX:0.60,sunY:0.71,sunSize:0.050,stars:0,
+  fogCol:[214,172,128],fogS:72,fogE:196,
+  floor:[[166,148,130],[182,164,144],[148,132,116]],
+  wall:[[206,178,146],[192,164,104],[168,96,74],[104,148,142],[214,204,190],[150,102,82],[186,160,132]],
+  prop:[[204,84,66],[54,110,182],[62,152,96]],
+  gapMul:1.02,dens:1.12,accent:[[204,84,66],[54,110,182],[62,152,96],[232,186,60]]},
  {name:'فجر',
   skyTop:[74,102,168],skyHor:[255,206,178],sunCol:[255,182,100],sunX:0.24,sunY:0.74,sunSize:0.034,stars:0,
   fogCol:[230,208,198],fogS:100,fogE:250,
@@ -575,7 +581,14 @@ var THEMES=[
   floor:[[146,141,134],[164,158,150],[132,124,110]],
   wall:[[214,190,152],[200,176,100],[170,88,60],[88,156,152],[220,216,208],[148,94,72],[192,166,132]],
   prop:[[212,80,64],[52,118,196],[62,164,96]],
-  gapMul:1.1,dens:1.25,accent:[[212,80,64],[52,118,196],[62,164,96],[234,190,56]]}
+  gapMul:1.1,dens:1.25,accent:[[212,80,64],[52,118,196],[62,164,96],[234,190,56]]},
+ {name:'ضهر',
+  skyTop:[86,132,196],skyHor:[188,214,236],sunCol:[255,250,232],sunX:0.52,sunY:0.93,sunSize:0.030,stars:0,
+  fogCol:[198,214,226],fogS:112,fogE:262,
+  floor:[[176,172,166],[190,186,180],[158,154,148]],
+  wall:[[232,222,196],[222,198,120],[186,104,78],[110,176,170],[238,236,230],[168,112,88],[210,188,158]],
+  prop:[[214,86,70],[56,120,196],[64,164,100]],
+  gapMul:0.95,dens:0.95,accent:[[214,86,70],[56,120,196],[64,164,100],[236,190,58]]}
 ];
 
 var W={plats:[],nextZ:0,obstacles:[],coins:[],gems:[],themeIdx:0,themeDist:0,buildSeed:0,
@@ -1463,7 +1476,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r44 · 06:21';
+var BUILD='r47 · 06:31';
 
 function loadGame(){
   try{
@@ -2042,6 +2055,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else boot();
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r44 · 06:21</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r47 · 06:31</div>
 </body>
 </html>
