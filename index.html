@@ -322,13 +322,14 @@ SUN_GLSL,
 // capacity, not a guess: the city outgrew 46k vertices (7 roofs at once = ~57k) and every vertex
 // past the end was dropped while the draw still asked for it. Grow instead of assuming.
 var MAXV=46000, MAXV2=20000;
-var vbuf=new Float32Array(MAXV*7), vn=0;
-var vbuf2=new Float32Array(MAXV2*7), vn2=0;
+var VSTRIDE=7;                       // pos3 + colour3 + alpha1 (normals are computed by the Three path from positions)
+var vbuf=new Float32Array(MAXV*VSTRIDE), vn=0;
+var vbuf2=new Float32Array(MAXV2*VSTRIDE), vn2=0;
 function ensureCap(need,dyn){
   var cap=dyn?MAXV2:MAXV;
   if(need<=cap)return;
   var ncap=cap;while(ncap<need)ncap*=2;
-  var nb=new Float32Array(ncap*7);
+  var nb=new Float32Array(ncap*VSTRIDE);
   nb.set(dyn?vbuf2:vbuf);
   if(dyn){vbuf2=nb;MAXV2=ncap;}else{vbuf=nb;MAXV=ncap;}
 }
@@ -338,7 +339,7 @@ var gbuf,g2buf;
 function initGL(){
   if(!GL_OK)return;
   prog=mkProg(VS,FS);
-  U.aPos=gl.getAttribLocation(prog,'aPos');U.aCol=gl.getAttribLocation(prog,'aCol');U.aA=gl.getAttribLocation(prog,'aA');
+  U.aPos=gl.getAttribLocation(prog,'aPos');U.aCol=gl.getAttribLocation(prog,'aCol');U.aA=gl.getAttribLocation(prog,'aA');U.aNor=gl.getAttribLocation(prog,'aNor');
   U.uMVP=gl.getUniformLocation(prog,'uMVP');U.uCam=gl.getUniformLocation(prog,'uCam');
   U.uFogS=gl.getUniformLocation(prog,'uFogS');U.uFogE=gl.getUniformLocation(prog,'uFogE');
   U.uFogCol=gl.getUniformLocation(prog,'uFogCol');U.uTint=gl.getUniformLocation(prog,'uTint');
@@ -380,7 +381,7 @@ function addTri(arr,n,p0,p1,p2,col,l,alpha){
   var f=FLAT?1:(0.62+0.42*Math.max(d,0)+0.12*Math.max(-d,0));
   f*=l||1;
   var r=col[0]*f,g=col[1]*f,b=col[2]*f;
-  var a=(alpha===undefined?1:alpha),o=n*7;
+  var a=(alpha===undefined?1:alpha),o=n*VSTRIDE;
   arr[o]=p0[0];arr[o+1]=p0[1];arr[o+2]=p0[2];arr[o+3]=r;arr[o+4]=g;arr[o+5]=b;arr[o+6]=a;
   arr[o+7]=p1[0];arr[o+8]=p1[1];arr[o+9]=p1[2];arr[o+10]=r;arr[o+11]=g;arr[o+12]=b;arr[o+13]=a;
   arr[o+14]=p2[0];arr[o+15]=p2[1];arr[o+16]=p2[2];arr[o+17]=r;arr[o+18]=g;arr[o+19]=b;arr[o+20]=a;
@@ -592,17 +593,18 @@ function drawSky(th){
 var STATIC_DIRTY=true;                     // the static batch only changes when the world rebuilds
 function drawBatch(arr,count,buf,mvp,campos,th,cached){
   if(count<=0)return;
-  var cap=arr.length/7;
+  var cap=arr.length/VSTRIDE;
   if(count>cap)count=cap-(cap%3);          // never ask GL for memory we did not upload
   gl.bindBuffer(gl.ARRAY_BUFFER,buf);
   // re-uploading 1.2 MB of unchanged geometry every frame is pure waste: do it on change only
   if(!cached||STATIC_DIRTY){
-    gl.bufferData(gl.ARRAY_BUFFER,arr.subarray(0,count*7),cached?gl.STATIC_DRAW:gl.DYNAMIC_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER,arr.subarray(0,count*VSTRIDE),cached?gl.STATIC_DRAW:gl.DYNAMIC_DRAW);
     if(cached)STATIC_DIRTY=false;
   }
-  gl.enableVertexAttribArray(U.aPos);gl.vertexAttribPointer(U.aPos,3,gl.FLOAT,false,28,0);
-  gl.enableVertexAttribArray(U.aCol);gl.vertexAttribPointer(U.aCol,3,gl.FLOAT,false,28,12);
-  gl.enableVertexAttribArray(U.aA);gl.vertexAttribPointer(U.aA,1,gl.FLOAT,false,28,24);
+  var sb=VSTRIDE*4;
+  gl.enableVertexAttribArray(U.aPos);gl.vertexAttribPointer(U.aPos,3,gl.FLOAT,false,sb,0);
+  gl.enableVertexAttribArray(U.aCol);gl.vertexAttribPointer(U.aCol,3,gl.FLOAT,false,sb,12);
+  gl.enableVertexAttribArray(U.aA);gl.vertexAttribPointer(U.aA,1,gl.FLOAT,false,sb,24);
   gl.uniformMatrix4fv(U.uMVP,false,mvp);
   gl.uniform3f(U.uCam,campos[0],campos[1],campos[2]);
   gl.uniform1f(U.uFogS,FOGOV.fogS);gl.uniform1f(U.uFogE,FOGOV.fogE);
@@ -1573,8 +1575,10 @@ function drawBody(){
   var hipY=baseY+0.62;
   // ---- legs: thigh+shin, pivot at hip, foot swings forward (-z) ----
   var lA=sw*0.85, lB=sw2*0.85;
-  rbox(x-0.205,hipY,z,0.24,0.62,0.28,lA,0,JEANS);
-  rbox(x+0.205,hipY,z,0.24,0.62,0.28,lB,0,JEANS);
+  rbox(x-0.205,hipY,z,0.24,0.34,0.28,lA,0,JEANS);
+  rbox(x+0.205,hipY,z,0.24,0.34,0.28,lB,0,JEANS);
+  rbox(x-0.205,hipY-0.30*Math.cos(lA),z-0.30*Math.sin(lA),0.19,0.33,0.23,lA,0,JEANS);   // calf narrower than the thigh
+  rbox(x+0.205,hipY-0.30*Math.cos(lB),z-0.30*Math.sin(lB),0.19,0.33,0.23,lB,0,JEANS);
   var fyA=hipY-0.62*Math.cos(lA), fzA=z-0.62*Math.sin(lA)-0.07;
   var fyB=hipY-0.62*Math.cos(lB), fzB=z-0.62*Math.sin(lB)-0.07;
   rbox(x-0.205,fyA+0.11,fzA,0.32,0.20,0.28,0,0,SHOE,1);
@@ -1582,21 +1586,25 @@ function drawBody(){
   rbox(x-0.205,fyA+0.02,fzA,0.34,0.07,0.30,0,0,[218,216,208],1);
   rbox(x+0.205,fyB+0.02,fzB,0.34,0.07,0.30,0,0,[218,216,208],1);
   // ---- torso: wide chest + waist band + shoulders + hood on the back ----
-  rbox(x,baseY+1.34,z,0.62,0.62,0.40,0,0,HOOD);
+  rbox(x,baseY+1.34,z,0.66,0.34,0.40,0,0,HOOD);          // chest: wider than the waist
+  rbox(x,baseY+1.00,z,0.56,0.34,0.38,0,0,HOOD);          // waist: narrower, so the silhouette reads as a body
   rbox(x,baseY+0.76,z,0.58,0.18,0.38,0,0,HOOD2);
   rbox(x,baseY+1.62,z,0.72,0.15,0.42,0,0,HOOD2);
   rbox(x,baseY+1.44,z+0.13,0.42,0.30,0.18,0,0,HOOD2);
   // ---- arms: shoulder -> upper arm -> forearm -> hand, splayed ~13 deg ----
   function arm(side,ang){
-    var sx0=x+side*0.37, sy0=baseY+1.56;
-    var ua=0.34, fa=0.28, hd=0.16;
-    var splay=side*0.09;
+    var sx0=x+side*0.42, sy0=baseY+1.56;                     // shoulders sit wider than the waist
+    var ua=0.34, fa=0.28, hd=0.15;
+    var splay=side*0.13;                                      // arms hang clear of the body, not glued to it
     var dy=-Math.cos(ang), dz=-Math.sin(ang);
-    rbox(sx0,sy0,z,0.22,ua,0.23,ang,splay,HOOD2);
+    rbox(sx0,sy0,z,0.21,ua,0.22,ang,splay,HOOD2);
     var ey=sy0+dy*ua*0.82, ez=z+dz*ua*0.82;
-    rbox(sx0+side*0.04,ey,ez,0.20,fa,0.21,ang*1.1,splay,SKIN2);
-    var wy=ey+dy*fa*0.78, wz=ez+dz*fa*0.78;
-    rbox(sx0+side*0.05,wy,wz,0.20,hd,0.21,ang*1.1,splay,SKIN);
+    rbox(sx0+side*0.03,ey,ez,0.18,fa*0.55,0.19,ang*1.1,splay,SKIN2);
+    var my=ey+dy*fa*0.55*0.82, mz=ez+dz*fa*0.55*0.82;
+    rbox(sx0+side*0.04,my,mz,0.14,fa*0.45,0.15,ang*1.1,splay,SKIN2);
+    var wy=my+dy*fa*0.45*0.78, wz=mz+dz*fa*0.45*0.78;
+    rbox(sx0+side*0.045,wy,wz,0.17,hd,0.18,ang*1.1,splay,SKIN);
+    rbox(sx0+side*0.045,wy+hd*0.70,wz,0.10,hd*0.28,0.10,ang*1.1,splay,SKIN2,1);
   }
   arm(-1,-sw*0.6);
   arm( 1,-sw2*0.6);
@@ -1605,9 +1613,14 @@ function drawBody(){
   rbox(x,baseY+1.90,z,0.37,0.37,0.36,0,0,SKIN);
   rbox(x,baseY+2.01,z+0.03,0.40,0.23,0.40,0,0,CAPC);            // a cap, not a black blob
   rbox(x,baseY+2.10,z+0.03,0.31,0.08,0.31,0,0,shadeC(CAPC,1.10));
+  rbox(x,baseY+1.99,z+0.03,0.42,0.055,0.42,0,0,shadeC(CAPC,0.78));   // band at the base: a cap, not a slice
+  rbox(x,baseY+1.965,z+0.22,0.15,0.06,0.04,0,0,shadeC(CAPC,0.68),1); // back strap
   rbox(x,baseY+1.91,z-0.205,0.35,0.055,0.14,0,0,CAPC,1);          // brim at the front
   rbox(x,baseY+1.83,z+0.09,0.38,0.10,0.26,0,0,HAIR,1);           // hair under the cap
-  rbox(x,baseY+1.87,z+0.165,0.37,0.31,0.06,0,0,HAIR,1);          // the back of the head is hair, not a face
+  rbox(x,baseY+1.90,z+0.175,0.38,0.32,0.07,0,0,HAIR,1);          // back of the head: hair, stepped so it is not one flat slab
+  rbox(x,baseY+1.90,z+0.15,0.30,0.27,0.10,0,0,shadeC(HAIR,1.25),1);
+  rbox(x,baseY+1.62,z+0.16,0.20,0.07,0.06,0,0,shadeC(HAIR,0.70),1);  // nape line
+  rbox(x,baseY+1.78,z+0.18,0.26,0.05,0.05,0,0,shadeC(HAIR,1.35),1);  // a strand: breaks the single tone
   rbox(x,baseY+1.86,z+0.20,0.30,0.10,0.05,0,0,shadeC(HAIR,1.18),1);
   rbox(x-0.215,baseY+1.88,z+0.02,0.045,0.13,0.14,0,0,SKIN2,1);
   rbox(x+0.215,baseY+1.88,z+0.02,0.045,0.13,0.14,0,0,SKIN2,1);
@@ -1828,7 +1841,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r186 · 17:05';
+var BUILD='r190 · 17:25';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -2742,6 +2755,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else boot();
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="41c07708 131389">r186 · 17:05 · 41c07708</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="4efcbb2f 132790">r190 · 17:25 · 4efcbb2f</div>
 </body>
 </html>
