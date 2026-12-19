@@ -264,7 +264,7 @@ var FS=[
 'float shade=1.0;',
 'if(uTexOn>0.5){',
 '  vec3 tex=texture2D(uTex,vUv).rgb;',
-'  base*=tex*1.62;',                                   // the atlas is mid-grey: lift it back to the vertex colour
+'  base*=mix(vec3(1.0),tex*1.45,0.80);',                                   // the atlas is mid-grey: lift it back to the vertex colour
 '  vec3 n=normalize(vN);',
 '  vec3 t=normalize(abs(n.y)>0.5?vec3(1.0,0.0,0.0):vec3(0.0,1.0,0.0));',
 '  vec3 b=cross(n,t);',
@@ -345,7 +345,7 @@ var MAXV=46000, MAXV2=20000;
 var VSTRIDE=12;                      // pos3 + colour3 + alpha1 + uv2 + normal3
 // material ids for the atlas: 0 auto (floor->concrete, wall->plaster), 1 asphalt, 2 concrete, 3 plaster
 var MAT=0, MATS=[[0,0],[0,0.5],[0.5,0],[0.5,0.5]];
-var TEXSCALE=0.42;                   // world metres -> uv: one atlas tile covers ~2.4 m
+var TEXSCALE=0.30;                   // world metres -> uv: one atlas tile covers ~3.3 m
 function matCell(nx,ny,nz){
   if(MAT===1)return MATS[1];
   if(MAT===2)return MATS[0];
@@ -2128,7 +2128,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r220 · 20:09';
+var BUILD='r221 · 20:12';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -3272,6 +3272,6 @@ function charTick(dt){
 }
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="2b70b6ab 159478">r220 · 20:09 · 2b70b6ab</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="831be4ea 159498">r221 · 20:12 · 831be4ea</div>
 </body>
 </html>
