@@ -2213,7 +2213,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0,LASTFRAME_T=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r236 · 21:01';
+var BUILD='r238 · 21:10';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -3130,6 +3130,28 @@ function boot(){
     var bd=document.getElementById('build');
     // the stamp is a debug affordance, not part of the player's view: ?debug=1 or nothing
     if(bd&&!/[?&]debug=1/.test(location.search)){bd.style.display='none';bd=null;}
+    // ?fps=1: a frame-rate read-out the player can actually read on his own phone. This is the only
+    // honest way to answer "how fast is it on an A16": the machine the builds are tested on has no
+    // GPU, so any number measured there is a software-rasteriser number, not a phone number.
+    if(/[?&]fps=1/.test(location.search)){
+      var fo=document.createElement('div');
+      fo.id='fpsbox';
+      fo.style.cssText='position:fixed;left:6px;top:6px;z-index:9;font:600 13px/1.2 system-ui,sans-serif;'+
+        'color:#fff;background:rgba(0,0,0,.62);padding:3px 6px;border-radius:6px;pointer-events:none;direction:ltr';
+      fo.textContent='fps --';
+      document.body.appendChild(fo);
+      var fl=[],flt=0;
+      (function ft(t){
+        if(flt)fl.push(t-flt);flt=t;
+        if(fl.length>60)fl.shift();
+        if(fl.length>10){
+          var so=fl.slice().sort(function(a,b){return a-b;});
+          var med=so[Math.floor(so.length/2)], worst=so[so.length-1];
+          fo.textContent='fps '+(1000/med).toFixed(0)+'  worst '+(1000/worst).toFixed(0)+'  '+(med).toFixed(0)+'ms';
+        }
+        requestAnimationFrame(ft);
+      })(0);
+    }
     if(bd){
       // the stamp is written into the served file; boot must not erase the hash that ties a screenshot to a build
       var st=bd.getAttribute('data-stamp')||'';
@@ -3357,6 +3379,37 @@ function charSkinnedBox(model){
   return bb;
 }
 
+// A single flat colour over a whole body is a mannequin. The GLB carries no texture and no
+// per-vertex colour, so the figure is dressed here: height bands give shoes, trousers, shirt and
+// skin, and a slight side-to-side variation stops the shirt reading as one painted rectangle.
+// It costs one colour attribute and no draw calls, and it is the difference between a silhouette
+// and a person at chase-camera distance.
+var CHAR_PAL={
+  shoe:[42,40,44], trouser:[62,72,96], shirt:[214,206,190], skin:[176,126,96], hair:[38,30,26]
+};
+function charDress(o){
+  var g=o.geometry;
+  if(!g||!g.attributes||!g.attributes.position)return;
+  if(g.attributes.color)return;                    // never repaint a model that has its own colours
+  var pos=g.attributes.position, n=pos.count;
+  var bb=new THREE.Box3().setFromBufferAttribute(pos);
+  var y0=bb.min.y, h=Math.max(0.001,bb.max.y-y0);
+  var col=new Float32Array(n*3);
+  for(var i=0;i<n;i++){
+    var y=(pos.getY(i)-y0)/h;                      // 0 at the soles, 1 at the crown
+    var x=pos.getX(i), z=pos.getZ(i);
+    var c;
+    if(y<0.055)c=CHAR_PAL.shoe;
+    else if(y<0.50)c=CHAR_PAL.trouser;
+    else if(y<0.855)c=CHAR_PAL.shirt;
+    else c=(Math.abs(x)<0.085&&z<0.02&&y>0.93)?CHAR_PAL.hair:CHAR_PAL.skin;
+    // a touch of variation so the shirt is not one flat panel under a hard sun
+    var v=1+((Math.sin(x*7.3+y*11.1+z*5.7)*0.5))*0.06;
+    col[i*3]=Math.min(1,c[0]/255*v);col[i*3+1]=Math.min(1,c[1]/255*v);col[i*3+2]=Math.min(1,c[2]/255*v);
+  }
+  g.setAttribute('color',new THREE.BufferAttribute(col,3));
+}
+
 function charAttach(g){
   var model=g.scene;
   model.traverse(function(o){
@@ -3367,12 +3420,14 @@ function charAttach(g){
       // and renders pure black however much light hits it. Clamp metalness down and, when the
       // material carries no texture at all, give it a plain cloth/skin tone so the sun and the
       // hemisphere fill have something to shade.
+      charDress(o);
       var ms=o.material?(Array.isArray(o.material)?o.material:[o.material]):[];
       for(var mi=0;mi<ms.length;mi++){
         var m=ms[mi];if(!m)continue;
         if(m.metalness!==undefined&&m.metalness>0.35)m.metalness=0.05;
         if(m.roughness!==undefined&&m.roughness<0.45)m.roughness=0.85;
-        if(!m.map&&m.color){m.color.setHex(0xb08968);}   // cloth/skin tone, lit by the scene
+        if(!m.map&&m.color){m.color.setHex(0xffffff);}   // white: the vertex colours carry the cloth and skin
+        if(!m.map)m.vertexColors=true;
         if(m.envMapIntensity!==undefined)m.envMapIntensity=0;
         m.needsUpdate=true;
       }
@@ -3444,6 +3499,6 @@ function charTick(dt){
 }
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="6115a3e8 169729">r236 · 21:01 · 6115a3e8</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="cb6205ff 172531">r238 · 21:10 · cb6205ff</div>
 </body>
 </html>
