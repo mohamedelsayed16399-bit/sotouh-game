@@ -32,11 +32,11 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;opacity:0;
   box-shadow:inset 0 0 0 1px rgba(255,255,255,.5),0 1px 3px rgba(0,0,0,.4)}
 #hDist{top:12px;left:10px;flex-direction:column;align-items:flex-start;gap:0;padding:5px 12px;color:#fff}
 #hDist b{font-size:19px;line-height:1.05}
-#hDist span{font-size:10px;color:#c9bde8;font-weight:600}
-#hBest{top:74px;left:10px;font-size:10.5px;color:#d9cdf7;background:rgba(12,8,26,.45);
+#hDist span{font-size:12px;color:#d6cdf0;font-weight:600}
+#hBest{top:74px;left:10px;font-size:12px;color:#e6dcff;background:rgba(12,8,26,.45);
   border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:3px 9px;position:absolute;font-weight:600}
 #combo{position:absolute;top:18%;left:50%;transform:translate(-50%,-50%) scale(.6);opacity:0;
-  color:#ffd76a;font-weight:800;font-size:26px;text-shadow:0 3px 12px rgba(0,0,0,.6);transition:opacity .2s,transform .2s}
+  color:#ffe89b;font-weight:800;font-size:26px;text-shadow:0 2px 4px rgba(0,0,0,.85),0 3px 14px rgba(0,0,0,.75);transition:opacity .2s,transform .2s}
 #combo.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
 #combo .ccombo{display:inline-block;width:18px;height:18px;vertical-align:-3px;margin-left:5px}
 .chip12{display:inline-block;width:11px;height:11px;vertical-align:-1px;margin:0 2px}
@@ -49,9 +49,9 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;opacity:0;
 #ctrls{opacity:0;transition:opacity .3s}
 #ctrls.on{opacity:1}
 #btnJump{position:absolute;bottom:26px;left:18px;width:92px;height:92px;border-radius:50%;pointer-events:auto;
-  background:radial-gradient(circle at 35% 30%,rgba(255,226,150,.5),rgba(255,168,64,.28) 60%,rgba(255,140,30,.14));
+  background:radial-gradient(circle at 35% 30%,rgba(255,236,186,.95),rgba(255,186,92,.88) 60%,rgba(240,150,44,.82));
   border:2px solid rgba(255,222,150,.65);display:flex;align-items:center;justify-content:center;
-  color:#fff3d0;font-weight:800;font-size:14px;letter-spacing:.5px;box-shadow:0 6px 22px rgba(0,0,0,.35),inset 0 0 22px rgba(255,200,90,.25)}
+  color:#3a1f02;font-weight:900;font-size:15px;letter-spacing:.5px;text-shadow:0 1px 0 rgba(255,255,255,.35);box-shadow:0 6px 22px rgba(0,0,0,.35),inset 0 0 22px rgba(255,200,90,.25)}
 #djBadge{position:absolute;top:-4px;right:-4px;display:none;min-width:26px;height:22px;padding:0 6px;
   border-radius:11px;background:linear-gradient(180deg,#9be89b,#4fc45f);color:#08260c;
   font-weight:900;font-size:12px;line-height:22px;text-align:center;
@@ -61,8 +61,8 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;opacity:0;
 #spring i{position:absolute;left:0;bottom:0;width:12px;height:0;border-radius:6px;background:linear-gradient(180deg,#ffd76a,#ff9a3c 55%,#e8562f);box-shadow:0 0 8px rgba(255,180,80,.55)}
 #spring.on{opacity:1}
 #btnSlide{position:absolute;bottom:26px;right:18px;width:76px;height:76px;border-radius:50%;pointer-events:auto;
-  background:radial-gradient(circle at 35% 30%,rgba(150,230,255,.35),rgba(90,170,255,.16) 60%,rgba(60,120,220,.1));
-  border:2px solid rgba(170,225,255,.5);display:flex;align-items:center;justify-content:center;color:#dff4ff;font-weight:800;font-size:13px}
+  background:radial-gradient(circle at 35% 30%,rgba(70,120,180,.92),rgba(30,70,130,.9) 60%,rgba(16,40,84,.88));
+  border:2px solid rgba(190,235,255,.75);display:flex;align-items:center;justify-content:center;color:#ffffff;font-weight:900;font-size:14px;text-shadow:0 1px 3px rgba(0,20,40,.9)}
 #btnSlide.act{transform:scale(.94)}
 .hint{position:absolute;bottom:130px;left:50%;transform:translateX(-50%);color:#e6dcff;font-size:12px;
   background:rgba(10,6,22,.5);padding:6px 12px;border-radius:999px;white-space:nowrap;border:1px solid rgba(255,255,255,.12);
@@ -83,6 +83,7 @@ h1{font-size:44px;font-weight:900;color:#ffe9a8;letter-spacing:2px;
   font-family:inherit;color:#2a1503;background:linear-gradient(180deg,#ffd977,#ffab3d);
   box-shadow:0 6px 0 #a35d10,0 10px 24px rgba(255,150,40,.3);cursor:pointer;transition:transform .08s}
 .btn:active{transform:translateY(3px);box-shadow:0 3px 0 #a35d10}
+#btnRevive{color:#20120a;text-shadow:none}
 .btn:disabled{opacity:.55;filter:saturate(.45);box-shadow:0 3px 0 rgba(0,0,0,.4);pointer-events:none}
 .btn.ghost{background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.06));
   color:#e8dfff;box-shadow:0 4px 0 rgba(0,0,0,.35);font-size:15px;padding:11px 24px}
@@ -90,7 +91,7 @@ h1{font-size:44px;font-weight:900;color:#ffe9a8;letter-spacing:2px;
 .stats{display:flex;gap:18px;color:#fff;font-size:13px;background:rgba(255,255,255,.07);
   border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:10px 18px;text-align:center}
 .stats div b{display:block;font-size:20px;color:#ffd76a}
-.stats div span{color:#bfb2e0;font-size:11px;white-space:nowrap}
+.stats div span{color:#d3c8ea;font-size:12px;white-space:nowrap}
 .stats div{white-space:nowrap}
 /* shop */
 #shop .list{width:100%;max-width:340px;display:flex;flex-direction:column;gap:9px;max-height:52vh;overflow-y:auto;padding:2px}
@@ -106,8 +107,8 @@ h1{font-size:44px;font-weight:900;color:#ffe9a8;letter-spacing:2px;
   background:radial-gradient(circle at 35% 30%,#fff2b0,#f5c33c 55%,#c98b12);box-shadow:inset 0 0 0 1px rgba(120,72,0,.5)}
 .card .tx{flex:1;text-align:right}
 .card .tx b{display:block;color:#fff;font-size:14px}
-.card .tx small{color:#b6a9d6;font-size:11px;line-height:1.4;display:block}
-.card .tx small.fx{color:#8fe39a;margin-top:3px}
+.card .tx small{color:#cfc3e6;font-size:12px;line-height:1.4;display:block}
+.card .tx small.fx{color:#a6f0b0;margin-top:3px}
 .card button{pointer-events:auto;border:none;border-radius:10px;padding:8px 13px;font-family:inherit;font-weight:800;font-size:13px;
   color:#2a1503;background:linear-gradient(180deg,#ffd977,#ffb04a);box-shadow:0 3px 0 #a35d10;cursor:pointer;min-width:62px}
 .card button:disabled{background:#4b4266;color:#9a90b8;box-shadow:0 3px 0 #2e2742}
@@ -1670,7 +1671,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r130 · 14:12';
+var BUILD='r133 · 14:19';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -2526,6 +2527,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else boot();
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r130 · 14:12</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:12px/1.2 monospace;color:rgba(255,255,255,.62);pointer-events:none;z-index:50">r133 · 14:19</div>
 </body>
 </html>
