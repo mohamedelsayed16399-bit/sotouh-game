@@ -460,6 +460,9 @@ function drawBatch(arr,count,buf,mvp,campos,th){
 /* ================= world / track ================= */
 var LANES=[-2.35,0,2.35];
 var G=36, JUMP_MIN=8.0, JUMP_MAX=12.9, DOUBLE_ADD=9.4;
+// a slide bar must sit at least this far from the roof's far edge.
+// the validator checks BAR_EDGE_MIN-0.5 (10.0): keep them together, a change to one without the other is a silent disagreement.
+var BAR_EDGE_MIN=10.5;
 
 var THEMES=[
  {name:'مغرب',
@@ -520,7 +523,7 @@ function mkPlatform(zStart,y,dist,safeStart){
     if(prevZ-z<6.5)continue;
     var r=rnd();
     if(dist<120){continue;}                       // first 120m: pure gap-running, no obstacles
-    if(r<0.30&&z>p.z1+10.5){ // overhead bar spanning all lanes -> slide (raised: the slide must actually appear)
+    if(r<0.30&&z>p.z1+BAR_EDGE_MIN){ // overhead bar spanning all lanes -> slide (raised: the slide must actually appear)
       p.obs.push({t:'bar',lane:-1,z:z,w:9.0,h:0.9,yb:1.15,yt:2.1,col:th.accent[Math.floor(rnd()*4)]});
     }else if(r<0.50&&z>p.z1+10.0){ // full-width low crate -> jump
       p.obs.push({t:'crate',lane:-1,z:z,w:6.2,h:0.85,d:1.1,col:[150,104,66]});
@@ -890,7 +893,7 @@ function validPair(p,nx){
   for(var o2=0;o2<p.obs.length;o2++){
     var ob=p.obs[o2];VALID_RUN.obs++;
     if(ob.t==='bar')VALID_RUN.bars++;if(ob.t==='crate')VALID_RUN.crates++;
-    if(ob.t==='bar'&&(ob.z-p.z1)<10.0)VALID_RUN.bad.push({k:'barNearEdge',z:Math.round(ob.z)});
+    if(ob.t==='bar'&&(ob.z-p.z1)<BAR_EDGE_MIN-0.5)VALID_RUN.bad.push({k:'barNearEdge',z:Math.round(ob.z)});
     if((p.z0-ob.z)<8.5)VALID_RUN.bad.push({k:'obsNearLanding',z:Math.round(ob.z)});
   }
 }
@@ -915,7 +918,7 @@ function validateWorld(){
     if(lanesFree===0)bad.push({k:'allTanks',z:Math.round(p.z0)});
     for(var o2=0;o2<p.obs.length;o2++){
       var ob=p.obs[o2];VALID_COV.obs++;if(ob.t==='bar')VALID_COV.bars++;if(ob.t==='crate')VALID_COV.crates++;
-      if(ob.t==='bar'&&(ob.z-p.z1)<10.0)bad.push({k:'barNearEdge',z:Math.round(ob.z)});
+      if(ob.t==='bar'&&(ob.z-p.z1)<BAR_EDGE_MIN-0.5)bad.push({k:'barNearEdge',z:Math.round(ob.z)});
       if((p.z0-ob.z)<8.5)bad.push({k:'obsNearLanding',z:Math.round(ob.z)});
     }
   }
@@ -1383,7 +1386,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r33 · 05:46';
+var BUILD='r34 · 05:48';
 
 function loadGame(){
   try{
@@ -1945,6 +1948,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else boot();
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r33 · 05:46</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r34 · 05:48</div>
 </body>
 </html>
