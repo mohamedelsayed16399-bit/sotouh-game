@@ -817,8 +817,8 @@ function ensureWorld(dist){
   var guard=0;
   while(W.plats[W.plats.length-1].z1>P.z-115&&guard++<40){
     var last=W.plats[W.plats.length-1];
-    var y=last.y+rr(-3.2,0.4);
-    if(y<-3.4)y=-3.4;
+    var y=last.y+rr(-4.2,0.5);
+    if(y<-4.6)y=-4.6;
     if(y>3.2)y=3.2;
     if(y>last.y+0.5)y=last.y+0.5;
     var climb=Math.max(0,y-last.y);
@@ -873,30 +873,50 @@ function drawPlatform(p,th){
   var bc0=th.floor[0];
   // per-building roof value: legible step, alternating between neighbours so the course reads as different buildings
   var bi=p.bi||0;
-  var sv=((bi%2)?1:-1)*(15+((bi*3)%3)*9);                // +-15 / +-24 / +-33 on 0-255
+  var sv=((bi%2)?1:-1)*(26+((bi*3)%3)*13);               // +-26 / +-39 / +-52 on 0-255: a visible step roof to roof
   var hu=(((bi*5)%13)-6);                                // -6..+6 hue shift
   var bc=[clampC(bc0[0]+sv*1.00+hu*1.5),clampC(bc0[1]+sv*0.92+hu*0.4),clampC(bc0[2]+sv*0.85-hu*1.3)];
   p.bc=bc;
   var warm=mix3(bc,th.sunCol,0.13);        // sunlit roof picks up the warm end of the sky
-  plate(x0,x1,p.z1,p.z0,p.y,shade(warm,0.84),1.0);   // grout bed: the gaps between tiles must read dark, not pale
-  // ---- tiled roof surface: 1.7m squares, tone from a hash of the cell, never from rnd() ----
-  var TS=1.7, gz=p.z0-0.34;
-  while(gz>p.z1+0.5){
-    var gx=x0+0.34;
-    while(gx<x1-0.4){
-      var hh=h32(p.bi*977+Math.round(gx*9)*17+Math.round(gz*9)*41);
-      var tv=0.72+((hh%13)/13)*0.44;                 // 0.72..1.16: a real course of tiles, grout between them
-      plate(gx+0.085,Math.min(gx+TS-0.085,x1-0.4),Math.max(gz-TS+0.085,p.z1+0.5),gz-0.085,p.y+0.007,shade(warm,tv),1.0);
-      gx+=TS;
-    }
-    gz-=TS;
+  // ---- poured concrete, not tile ----
+  // no module, no grid: the screed is one slab, and what breaks it up is large-scale patch tone
+  // (3-8 m, hashed per building) plus repairs, tar, dust and cracks. Nothing here repeats at a
+  // unit scale, because a repeating module is the thing that reads as a bathroom floor.
+  var conc=mix3([138,133,121],warm,0.45);              // warm grey concrete, ~0x8a8579 after the theme tint
+  plate(x0,x1,p.z1,p.z0,p.y,conc,1.0);
+  for(var pt=0;pt<11;pt++){
+    var ph1=h32(p.bi*401+pt*37);
+    var pw=3.0+((ph1%1000)/1000)*5.0;                  // 3..8 m patch
+    var pd=3.0+(((ph1>>>10)%1000)/1000)*5.0;
+    var px2=x0-0.5+(((ph1>>>20)%1000)/1000)*(x1-x0+1.0);
+    var pz2=p.z1-0.5+(((ph1>>>4)%1000)/1000)*(p.len+1.0);
+    var ptone=0.90+(((ph1>>>14)%100)/100)*0.20;        // +-10% tone, one patch at a time
+    plate(px2,px2+pw,pz2,pz2+pd,p.y+0.004,shade(conc,ptone),1.0,false,0.55);
+    // a second, offset layer at lower alpha softens the patch edges instead of leaving a hard rectangle
+    plate(px2+0.5,px2+pw-0.5,pz2+0.4,pz2+pd-0.4,p.y+0.005,shade(conc,ptone*1.03),1.0,false,0.22);
   }
-  // gravel and old stains: what a Cairo roof is actually covered in
-  for(var gq=0;gq<26;gq++){
-    var gx2=x0+0.6+((h32(p.bi*613+gq*7)%1000)/1000)*(x1-x0-1.2);
-    var gz2=p.z1+0.8+((h32(p.bi*811+gq*13)%1000)/1000)*(p.len-1.6);
-    var gs=0.10+((h32(p.bi*29+gq)%7)/7)*0.16;
-    box(gx2,p.y+0.02+gs/2,gz2,gs,gs*0.7,gs,shade(bc,0.82+((h32(gq*97+p.bi)%9)/9)*0.30),1.0);
+  // dust and sand: gathers along the parapets and in the corners, never in the middle of the walk
+  plate(x0,x0+0.9,p.z1,p.z0,p.y+0.006,[196,180,150],1.0,false,0.20);
+  plate(x1-0.9,x1,p.z1,p.z0,p.y+0.006,[196,180,150],1.0,false,0.20);
+  plate(x0,x1,p.z0-1.1,p.z0,p.y+0.006,[196,180,150],1.0,false,0.16);
+  // hairline cracks: thin, broken, never parallel
+  for(var ck=0;ck<4;ck++){
+    var ch=h32(p.bi*733+ck*29);
+    var cx3=x0+0.7+((ch%1000)/1000)*(x1-x0-1.4);
+    var cz3=p.z1+1.0+(((ch>>>10)%1000)/1000)*(p.len-2.0);
+    var cl2=1.2+(((ch>>>20)%100)/100)*2.4;
+    var cang=((ch>>>3)%2)?1:0;
+    if(cang)plate(cx3,cx3+0.035,cz3,cz3+cl2,p.y+0.007,shade(conc,0.62),1.0);
+    else plate(cx3,cx3+cl2,cz3,cz3+0.035,p.y+0.007,shade(conc,0.62),1.0);
+  }
+  if((p.bi%6)===3){ // an unfinished patch: bare brick where the screed was never finished
+    var bx3=x0+1.4+((h32(p.bi*97)%1000)/1000)*(x1-x0-4.4);
+    var bz3=p.z1+2.0+((h32(p.bi*131)%1000)/1000)*(p.len-4.6);
+    plate(bx3,bx3+3.0,bz3,bz3+2.4,p.y+0.012,[150,86,64],1.0);
+    for(var br=0;br<9;br++){
+      var bl=bz3+0.12+br*0.26;
+      plate(bx3+0.06,bx3+2.94,bl,bl+0.05,p.y+0.014,[126,70,52],1.0);
+    }
   }
   // tar seams and damp patches: the two things every Cairo roof has and a tiled slab does not
   for(var ts2=0;ts2<3;ts2++){
@@ -928,8 +948,14 @@ function drawPlatform(p,th){
   plate(x1-0.26,x1,p.z1,p.z0,p.y+0.02,shade(th.floor[1],0.84),1.0);
   // side parapets
   var pcw=mix3(th.floor[1],th.fogCol,0.14);   // shade side picks up the magenta sky
-  box(x0+0.16,p.y+0.28,(p.z0+p.z1)/2,0.32,0.56,p.len,pcw,0.9);
-  box(x1-0.16,p.y+0.28,(p.z0+p.z1)/2,0.32,0.56,p.len,pcw,0.9);
+  var phh=0.78+((p.bi%3)*0.18);                 // 0.78 / 0.96 / 1.14 m: a real parapet, not a kerb
+  box(x0+0.16,p.y+phh/2,(p.z0+p.z1)/2,0.32,phh,p.len,pcw,0.9);
+  box(x1-0.16,p.y+phh/2,(p.z0+p.z1)/2,0.32,phh,p.len,pcw,0.9);
+  // brick-topped parapet on every third roof: the skyline changes material, not only tone
+  if((p.bi%3)===2){
+    box(x0+0.16,p.y+phh+0.09,(p.z0+p.z1)/2,0.36,0.18,p.len,[150,84,62],0.92);
+    box(x1-0.16,p.y+phh+0.09,(p.z0+p.z1)/2,0.36,0.18,p.len,[150,84,62],0.92);
+  }
   // far edge: low concrete parapet + a few real objects (railing / boxes / barrel / chair)
   box(0,p.y+0.2,p.z1+0.12,x1-x0,0.4,0.24,shade(th.floor[1],1.02),1.05);
   var edgeZ=p.z1+0.34;
@@ -1892,7 +1918,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r205 · 19:25';
+var BUILD='r207 · 19:29';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -3016,6 +3042,6 @@ function charTick(dt){
 }
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="de572597 144873">r205 · 19:25 · de572597</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="84aab364 146563">r207 · 19:29 · 84aab364</div>
 </body>
 </html>
