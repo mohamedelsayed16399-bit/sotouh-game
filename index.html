@@ -316,13 +316,14 @@ function bill(x,y,z,w,h,col,l,rot,alpha){
   quad(p0,p1,p2,p3,col,l||1,true,alpha);
   FLAT=0;
 }
-function gdisc(cx,cy,cz,rx,rz,col,alpha,seg){
-  seg=seg||18;
+function gdisc(cx,cy,cz,rx,rz,col,alpha,seg,ang){
+  seg=seg||18; ang=ang||0;
+  var ux=Math.cos(ang),uz=Math.sin(ang),vx=-uz,vz=ux;
   for(var i=0;i<seg;i++){
     var a0=i/seg*6.28318,a1=(i+1)/seg*6.28318;
-    vn2=addTri(vbuf2,vn2,[cx,cy,cz],
-      [cx+Math.cos(a1)*rx,cy,cz+Math.sin(a1)*rz],
-      [cx+Math.cos(a0)*rx,cy,cz+Math.sin(a0)*rz],col,1.0,alpha);
+    function pt(a){return [cx+ux*Math.cos(a)*rx+vx*Math.sin(a)*rz,cy,cz+uz*Math.cos(a)*rx+vz*Math.sin(a)*rz];}
+    var p1=pt(a1),p2=pt(a0);
+    vn2=addTri(vbuf2,vn2,[cx,cy,cz],p1,p2,col,1.0,alpha);
   }
 }
 function disc(x,y,z,rx,ry,col,l,alpha){
@@ -556,7 +557,8 @@ function drawPlatform(p,th){
   var hu=(((bi*5)%13)-6);                                // -6..+6 hue shift
   var bc=[clampC(bc0[0]+sv*1.00+hu*1.5),clampC(bc0[1]+sv*0.92+hu*0.4),clampC(bc0[2]+sv*0.85-hu*1.3)];
   p.bc=bc;
-  plate(x0,x1,p.z1,p.z0,p.y,bc,1.0);
+  var warm=mix3(bc,th.sunCol,0.13);        // sunlit roof picks up the warm end of the sky
+  plate(x0,x1,p.z1,p.z0,p.y,warm,1.0);
   var JZ=p.z0-5.2;
   while(JZ>p.z1+1.2){
     plate(x0,x1,JZ-0.055,JZ+0.055,p.y+0.008,shade(bc,0.84),1.0);
@@ -574,8 +576,9 @@ function drawPlatform(p,th){
   plate(x0,x0+0.26,p.z1,p.z0,p.y+0.02,shade(th.floor[1],0.84),1.0);
   plate(x1-0.26,x1,p.z1,p.z0,p.y+0.02,shade(th.floor[1],0.84),1.0);
   // side parapets
-  box(x0+0.16,p.y+0.28,(p.z0+p.z1)/2,0.32,0.56,p.len,th.floor[1],0.9);
-  box(x1-0.16,p.y+0.28,(p.z0+p.z1)/2,0.32,0.56,p.len,th.floor[1],0.9);
+  var pcw=mix3(th.floor[1],th.fogCol,0.14);   // shade side picks up the magenta sky
+  box(x0+0.16,p.y+0.28,(p.z0+p.z1)/2,0.32,0.56,p.len,pcw,0.9);
+  box(x1-0.16,p.y+0.28,(p.z0+p.z1)/2,0.32,0.56,p.len,pcw,0.9);
   // far edge: low concrete parapet + a few real objects (railing / boxes / barrel / chair)
   box(0,p.y+0.2,p.z1+0.12,x1-x0,0.4,0.24,shade(th.floor[1],1.02),1.05);
   var edgeZ=p.z1+0.34;
@@ -1113,10 +1116,15 @@ function drawShadow(){
   var k=Math.min(1,h/3.2);                 // 0 = on the roof, 1 = high in the air
   var r=0.55-0.30*k;                       // ellipse shrinks as he rises
   var a=0.36-0.26*k;                       // and fades
+  // low sun: the shadow falls away from the sun and stretches along that axis
+  var ang=Math.atan2(0.56,-0.83);          // world direction away from the sun (screen: down-left)
+  var dx=Math.cos(ang),dz=Math.sin(ang);
+  var off=r*0.55;                          // start at his feet, extend away
+  var cx=P.x+dx*off, cz=P.z+dz*off;
   var y=gy+0.028;
-  gdisc(P.x,y,      P.z,r*1.15,r*0.88,[16,10,22],a*0.30,20);   // soft outer falloff
-  gdisc(P.x,y+0.006,P.z,r*0.86,r*0.64,[16,10,22],a*0.55,20);   // mid
-  gdisc(P.x,y+0.012,P.z,r*0.54,r*0.40,[16,10,22],a,20);        // core: sharpest when low
+  gdisc(cx,y,      cz,r*1.55,r*0.80,[16,10,22],a*0.30,20,ang);   // soft outer falloff
+  gdisc(cx,y+0.006,cz,r*1.16,r*0.58,[16,10,22],a*0.55,20,ang);   // mid
+  gdisc(cx,y+0.012,cz,r*0.72,r*0.36,[16,10,22],a,20,ang);        // core: sharpest when low
 }
 function drawCoins(t){
   for(var i=0;i<W.coins.length;i++){
