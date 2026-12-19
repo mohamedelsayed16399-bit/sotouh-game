@@ -64,9 +64,10 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;opacity:0;
   background:radial-gradient(circle at 35% 30%,rgba(70,120,180,.92),rgba(30,70,130,.9) 60%,rgba(16,40,84,.88));
   border:2px solid rgba(190,235,255,.75);display:flex;align-items:center;justify-content:center;color:#ffffff;font-weight:900;font-size:14px;text-shadow:0 1px 3px rgba(0,20,40,.9)}
 #btnSlide.act{transform:scale(.94)}
-.hint{position:absolute;bottom:214px;left:50%;transform:translateX(-50%);color:#f2ecff;font-size:15px;
+.hint{position:absolute;bottom:214px;left:50%;transform:translateX(-50%);color:#f2ecff;font-size:17px;
   background:rgba(10,6,22,.5);padding:6px 12px;border-radius:999px;white-space:nowrap;border:1px solid rgba(255,255,255,.12);
-  opacity:0;transition:opacity .4s}
+  font-family:"SamsungOne Arabic","Noto Sans Arabic","Noto Naskh Arabic","Droid Arabic Naskh","Geeza Pro",Tahoma,Arial,sans-serif;
+  letter-spacing:0;opacity:0;transition:opacity .4s}
 .hint.on{opacity:1}
 /* short viewport (phone turned sideways): 130px from the bottom lands in the middle of the
    screen and sits on top of the runner, so drop the tutorial line between the two thumbs */
@@ -2232,7 +2233,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0,LASTFRAME_T=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r251 · 22:04';
+var BUILD='r252 · 22:09';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -3592,6 +3593,6 @@ function charTick(dt){
 }
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="c334d118 178084">r251 · 22:04 · c334d118</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="98a6fa9f 178232">r252 · 22:09 · 98a6fa9f</div>
 </body>
 </html>
