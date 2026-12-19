@@ -2148,7 +2148,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0,LASTFRAME_T=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r230 · 20:33';
+var BUILD='r231 · 20:44';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -3170,7 +3170,7 @@ function threeInit(){
   var sc=new THREE.Scene();
   sc.fog=new THREE.Fog(0xffffff,FOGOV.fogS,FOGOV.fogE);
 
-  var cam=new THREE.PerspectiveCamera(CAM.fov,1,0.1,240);
+  var cam=new THREE.PerspectiveCamera(CAM.fov*57.29577951308232,1,0.1,240);
 
   // sky bounce from above, roof bounce from below: no face is ever pure black
   sc.add(new THREE.HemisphereLight(0xffffff,0x707070,0.55));
@@ -3236,7 +3236,10 @@ function threeRender(ex,ey,ez,tx,ty,tz){
     T3.c2.width=T3.w;T3.c2.height=T3.h;
     R.setSize(T3.w,T3.h,false);
   }
-  cam.fov=CAM.fov;cam.aspect=cv.width/Math.max(1,cv.height);cam.updateProjectionMatrix();
+  // the game's fov is in RADIANS (its own perspective() helper); THREE wants degrees.
+  // 1.02 passed straight in is a one-degree pinhole: everything draws into a few pixels and the
+  // canvas looks empty. This is why the character "did not draw" for six rounds.
+  cam.fov=CAM.fov*57.29577951308232;cam.aspect=cv.width/Math.max(1,cv.height);cam.updateProjectionMatrix();
   cam.position.set(ex,ey,ez);cam.up.set(0,1,0);cam.lookAt(tx,ty,tz);
   var f=T3.fog;
   f.color.setRGB(FOGOV.fogCol[0]/255,FOGOV.fogCol[1]/255,FOGOV.fogCol[2]/255);
@@ -3337,6 +3340,6 @@ function charTick(dt){
 }
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="e635f590 162813">r230 · 20:33 · e635f590</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="59adce39 163115">r231 · 20:44 · 59adce39</div>
 </body>
 </html>
