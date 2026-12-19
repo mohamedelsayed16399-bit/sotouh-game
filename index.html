@@ -1107,6 +1107,7 @@ var P={lane:1,x:0,y:0,vy:0,z:0,dist:0,grounded:true,jumps:0,slide:0,alive:true,
        phase:0,shield:0,plat:null,falling:false,lastY:0};
 var CAM={x:0,y:4,z:8,shake:0,shakeT:0,fov:1.02};
 var PARTS=[];
+var MILE=[100,250,500,1000,2000];   // milestones a run can hit, in order
 var SAVE={money:0,gems:0,best:0,up:{spd:0,dj:0,mag:0,sh:0},sound:true};
 
 function upVal(k){return SAVE.up[k]||0;}
@@ -1249,6 +1250,11 @@ function updatePlayer(dt){
   ensureWorld(P.dist);
   // the moment you pass your own record, once per run: this run just became your best one
   if(!P.recHit&&P.best0>=50&&P.dist>P.best0){P.recHit=true;showRecord();}
+  // distance milestones: something to run towards between one record and the next
+  if(P.msIdx<MILE.length&&P.dist>=MILE[P.msIdx]){
+    var mm=MILE[P.msIdx];P.msIdx++;
+    combo(mm+' متر!');try{sMilestone();}catch(e){}
+  }
 }
 function hit(ob){
   P.hitInfo={t:ob.t,z:Math.round(ob.z*10)/10,lane:ob.lane,h:ob.h||ob.yb,py:Math.round(P.y*100)/100,pz:Math.round(P.z*10)/10};
@@ -1520,6 +1526,7 @@ function sShield(){tone(760,0.18,'sine',0.2,null,1200);tone(1140,0.2,'sine',0.12
 function sSwoosh(){noise(0.09,0.09,'bandpass',900,2000);}
 function sWhoosh(){noise(0.5,0.12,'bandpass',300,1800);}
 function sRecord(){tone(660,0.12,'triangle',0.16);tone(880,0.12,'triangle',0.15,null,1400,0.02);tone(1320,0.22,'triangle',0.13,null,1900,0.12);}
+function sMilestone(){tone(700,0.1,'triangle',0.13);tone(1050,0.16,'triangle',0.12,null,1500,0.08);}
 function sClick(){tone(660,0.06,'square',0.1,null,880);}
 function sBuy(){tone(520,0.1,'square',0.12);tone(780,0.12,'square',0.1,null,900,0.07);tone(1040,0.14,'square',0.08,null,1100,0.14);}
 
@@ -1584,7 +1591,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r89 · 11:39';
+var BUILD='r90 · 11:43';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -1730,7 +1737,7 @@ function showRecord(){
   try{sRecord();}catch(e){}
 }
 function startGame(){
-  P.best0=SAVE.best;P.money0=SAVE.money;P.recHit=false;recT=0;if(el('rec'))el('rec').classList.remove('on');
+  P.best0=SAVE.best;P.money0=SAVE.money;P.recHit=false;P.msIdx=0;recT=0;if(el('rec'))el('rec').classList.remove('on');
   lastAutoSave=0;
   startLoop();
   audioResume();
@@ -2396,6 +2403,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else boot();
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r89 · 11:39</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r90 · 11:43</div>
 </body>
 </html>
