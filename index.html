@@ -860,6 +860,25 @@ function drawPlatform(p,th){
   p.bc=bc;
   var warm=mix3(bc,th.sunCol,0.13);        // sunlit roof picks up the warm end of the sky
   plate(x0,x1,p.z1,p.z0,p.y,warm,1.0);
+  // ---- tiled roof surface: 1.7m squares, tone from a hash of the cell, never from rnd() ----
+  var TS=1.7, gz=p.z0-0.34;
+  while(gz>p.z1+0.5){
+    var gx=x0+0.34;
+    while(gx<x1-0.4){
+      var hh=h32(p.bi*977+Math.round(gx*9)*17+Math.round(gz*9)*41);
+      var tv=0.80+((hh%13)/13)*0.40;                 // 0.86..1.16: a real course of tiles, grout between them
+      plate(gx+0.085,Math.min(gx+TS-0.085,x1-0.4),Math.max(gz-TS+0.085,p.z1+0.5),gz-0.085,p.y+0.007,shade(warm,tv),1.0);
+      gx+=TS;
+    }
+    gz-=TS;
+  }
+  // gravel and old stains: what a Cairo roof is actually covered in
+  for(var gq=0;gq<26;gq++){
+    var gx2=x0+0.6+((h32(p.bi*613+gq*7)%1000)/1000)*(x1-x0-1.2);
+    var gz2=p.z1+0.8+((h32(p.bi*811+gq*13)%1000)/1000)*(p.len-1.6);
+    var gs=0.10+((h32(p.bi*29+gq)%7)/7)*0.16;
+    box(gx2,p.y+0.02+gs/2,gz2,gs,gs*0.7,gs,shade(bc,0.82+((h32(gq*97+p.bi)%9)/9)*0.30),1.0);
+  }
   var JZ=p.z0-5.2;
   while(JZ>p.z1+1.2){
     plate(x0,x1,JZ-0.055,JZ+0.055,p.y+0.008,shade(bc,0.84),1.0);
@@ -916,8 +935,14 @@ function drawPlatform(p,th){
     if(pr.k===0){ // water tank
       var dc0=[[150,104,72],[138,96,66],[160,112,78]][Math.floor(pr.s*7)%3];
       box(pr.x,p.y+0.18*pr.s,pr.z,1.0*pr.s,0.36*pr.s,1.0*pr.s,shade(dc0,0.70),1.0);
+      for(var lg=0;lg<4;lg++){
+        var lx2=pr.x+((lg%2)?1:-1)*0.44*pr.s, lz2=pr.z+((lg<2)?1:-1)*0.44*pr.s;
+        box(lx2,p.y+0.17*pr.s,lz2,0.11,0.34*pr.s,0.11,shade(dc0,0.52),1.0);
+      }
       cyl(pr.x,p.y+0.34*pr.s,pr.z,0.56*pr.s,1.25*pr.s,12,dc0,1.0,shade(dc0,0.80));
       cyl(pr.x,p.y+0.92*pr.s,pr.z,0.585*pr.s,0.07,12,shade(dc0,0.88),1.0,shade(dc0,0.88));
+      cyl(pr.x,p.y+1.59*pr.s,pr.z,0.34*pr.s,0.16*pr.s,12,shade(dc0,0.90),1.0,shade(dc0,1.02));  // lid, not a flat drum top
+      box(pr.x,p.y+1.75*pr.s,pr.z,0.10,0.10,0.10,shade(dc0,0.62),1.0);
       box(pr.x+0.26*pr.s,p.y+1.60*pr.s,pr.z,0.14,0.06,0.14,shade(dc0,0.60),1.0);
     }else if(pr.k===1){ // AC unit
       box(pr.x,p.y+0.42*pr.s,pr.z,1.05*pr.s,0.84*pr.s,0.95*pr.s,th.prop[0],1.0);
@@ -928,11 +953,44 @@ function drawPlatform(p,th){
     }else{ // laundry line
       var lx=pr.x*0.9;
       box(lx,p.y+1.55,pr.z,0.07,1.1,0.07,[150,150,158],1.0);
-      for(var cl=0;cl<3;cl++){
-        var cc=th.accent[(cl+Math.floor(pr.ph))%4];
-        box(lx+(cl-1)*0.28,p.y+1.75,pr.z,0.3,0.55,0.03,cc,1.1);
+      // cloth on a line: washing, not flags. Neutral dyes, uneven sizes, one gap where it is empty.
+      var PAL=[[240,238,230],[206,222,236],[234,224,204],[226,208,212],[212,220,214],[236,232,222]];
+      box(lx,p.y+1.78,pr.z,0.9,0.04,0.03,[150,150,158],1.0);            // the line itself
+      for(var cl=0;cl<4;cl++){
+        if(cl===2)continue;
+        var cc=PAL[(cl*2+Math.floor(pr.ph*5))%PAL.length];
+        var cw=0.26+((cl+Math.floor(pr.ph*7))%3)*0.055, chh=0.42+((cl*3+Math.floor(pr.ph*3))%4)*0.06;
+        box(lx+(cl-1.5)*0.32,p.y+1.74-chh/2,pr.z,cw,chh,0.025,cc,1.06);
+        box(lx+(cl-1.5)*0.32,p.y+1.74-chh*0.55,pr.z-0.02,cw,0.05,0.012,shade(cc,0.86),1.0);   // fold
+        plate(lx+(cl-1.5)*0.32-cw*0.6,lx+(cl-1.5)*0.32+cw*0.6,pr.z-0.3,pr.z+0.3,p.y+0.014,[18,12,24],1.0,false,0.13);
       }
     }
+  }
+  // ---- roof clutter: crates, buckets, a chair, a hose, a broom. Fills the empty slab. ----
+  var CLU=[[176,142,96],[152,152,160],[196,86,72],[210,208,200],[122,134,150]];
+  for(var cq=0;cq<7;cq++){
+    var cx2=x0+1.0+((h32(p.bi*331+cq*11)%1000)/1000)*(x1-x0-2.0);
+    var cz2=p.z1+1.2+((h32(p.bi*457+cq*17)%1000)/1000)*(p.len-2.4);
+    var ck=(p.bi+cq)%5, ccx=CLU[ck];
+    if(ck===0){
+      box(cx2,p.y+0.22,cz2,0.52,0.44,0.52,ccx,1.0);
+      box(cx2,p.y+0.46,cz2,0.54,0.06,0.54,shade(ccx,0.86),1.0);
+    }else if(ck===1){
+      cyl(cx2,p.y,cz2,0.26,0.5,10,ccx,1.0,shade(ccx,0.78));
+      cyl(cx2,p.y+0.5,cz2,0.28,0.04,10,shade(ccx,1.1),1.0,shade(ccx,1.1));
+    }else if(ck===2){
+      box(cx2,p.y+0.05,cz2,0.52,0.10,0.52,ccx,1.0);
+      box(cx2,p.y+0.32,cz2+0.22,0.52,0.54,0.06,ccx,1.0);
+      box(cx2-0.22,p.y+0.16,cz2,0.06,0.26,0.46,shade(ccx,0.92),1.0);
+      box(cx2+0.22,p.y+0.16,cz2,0.06,0.26,0.46,shade(ccx,0.92),1.0);
+    }else if(ck===3){
+      cyl(cx2,p.y,cz2,0.34,0.15,12,ccx,1.0,shade(ccx,1.06));
+      cyl(cx2,p.y+0.15,cz2,0.20,0.13,12,shade(ccx,0.86),1.0,shade(ccx,0.86));
+    }else{
+      box(cx2,p.y+0.62,cz2,0.055,1.15,0.055,[150,116,74],1.0);
+      box(cx2,p.y+0.06,cz2,0.34,0.10,0.20,[120,92,58],1.0);
+    }
+    plate(cx2-0.46,cx2+0.46,cz2-0.30,cz2+0.30,p.y+0.012,[18,12,24],1.0,false,0.24);   // contact shadow
   }
   // obstacles
   for(var o=0;o<p.obs.length;o++){
@@ -964,18 +1022,28 @@ function drawPlatform(p,th){
     box(B.x,B.y,B.z,B.w,B.h,B.d,B.c,1.0);
     box(B.x,B.top+0.25,B.z,B.w+0.3,0.5,B.d+0.3,shade(B.c,1.08),1.0);
     if(B.win){
+      // both faces carry windows: a slab with one blank side reads as cardboard
       var wc0=th.stars?[255,214,120]:[56,50,60];
-      var sgn=B.x>0?-1:1;
-      var fxx=B.x+sgn*(B.w/2+0.03);
-      var rowsN=Math.min(5,Math.floor(B.h/3.4));
+      var rowsN=Math.min(6,Math.floor(B.h/3.4));
       var colsN=Math.max(2,Math.floor(B.d/2.2));
-      for(var rr2=0;rr2<rowsN;rr2++){
-        var wyN=B.top-2.2-rr2*3.4;
-        if(wyN<B.top-B.h+1.5)break;
-        for(var cc=0;cc<colsN;cc++){
-          var wzN=B.z-B.d/2+1.0+cc*((B.d-2.0)/Math.max(1,colsN-1));
-          if(wzN>B.z+B.d/2-0.6)continue;
-          quad([fxx,wyN,wzN-0.45],[fxx,wyN,wzN+0.45],[fxx,wyN+1.2,wzN+0.45],[fxx,wyN+1.2,wzN-0.45],wc0,0.95);
+      for(var side=-1;side<=1;side+=2){
+        var fxx=B.x+side*(B.w/2+0.03);
+        for(var rr2=0;rr2<rowsN;rr2++){
+          var wyN=B.top-2.2-rr2*3.4;
+          if(wyN<B.top-B.h+1.5)break;
+          var litRow=h32(B.ci*97+rr2*31+side*7)%10;            // a whole floor lit or dark, like a real block
+          for(var cc=0;cc<colsN;cc++){
+            var wzN=B.z-B.d/2+1.0+cc*((B.d-2.0)/Math.max(1,colsN-1));
+            if(wzN>B.z+B.d/2-0.6)continue;
+            var lit=th.stars?((h32(B.ci*131+rr2*17+cc*5+side)%10)<6):false;
+            var wc1=lit?[255,206,120]:wc0;
+            quad([fxx,wyN,wzN-0.45],[fxx,wyN,wzN+0.45],[fxx,wyN+1.2,wzN+0.45],[fxx,wyN+1.2,wzN-0.45],wc1,0.95);
+            quad([fxx,wyN+1.2,wzN-0.5],[fxx,wyN+1.2,wzN+0.5],[fxx,wyN+1.32,wzN+0.5],[fxx,wyN+1.32,wzN-0.5],shade(B.c,0.72),1.0); // lintel
+            if(litRow<4&&cc%2===0){                            // balcony slab on some floors
+              quad([fxx,wyN-0.12,wzN-0.62],[fxx,wyN-0.12,wzN+0.62],[fxx+side*0.55,wyN-0.12,wzN+0.62],[fxx+side*0.55,wyN-0.12,wzN-0.62],shade(B.c,1.12),1.0);
+              quad([fxx+side*0.55,wyN-0.12,wzN-0.62],[fxx+side*0.55,wyN-0.12,wzN+0.62],[fxx+side*0.55,wyN+0.42,wzN+0.62],[fxx+side*0.55,wyN+0.42,wzN-0.62],shade(B.c,0.94),0.9);
+            }
+          }
         }
       }
     }
@@ -1417,7 +1485,8 @@ function rbox(px,py,pz,sx,sy,sz,ax,az,col,drop){
   draw(hx,hy,hz,col);
 }
 
-var CAP=[222,218,210],SKIN=[232,186,148],SKIN2=[206,158,120],HOOD=[236,122,38],HOOD2=[198,92,24],JEANS=[48,80,146],SHOE=[64,60,72],HAIR=[54,44,46];
+var CAP=[222,218,210],SKIN=[232,186,148],SKIN2=[206,158,120],HOOD=[236,122,38],HOOD2=[198,92,24],JEANS=[48,80,146],SHOE=[64,60,72],HAIR=[76,54,44],CAPC=[176,62,54];
+function shadeC(c,k){return [Math.min(255,Math.round(c[0]*k)),Math.min(255,Math.round(c[1]*k)),Math.min(255,Math.round(c[2]*k))];}
 function drawPlayer(){
   var sliding=P.slide>0;
   var ph=P.phase;
@@ -1467,10 +1536,14 @@ function drawPlayer(){
   // ---- neck + head + cap + hair + ears ----
   rbox(x,baseY+1.52,z,0.20,0.16,0.20,0,0,SKIN2,1);
   rbox(x,baseY+1.94,z,0.44,0.44,0.42,0,0,SKIN);
-  rbox(x,baseY+2.07,z+0.035,0.47,0.30,0.47,0,0,HAIR);
-  rbox(x,baseY+1.83,z+0.225,0.40,0.10,0.06,0,0,HAIR,1);
-  rbox(x-0.22,baseY+1.88,z+0.02,0.06,0.16,0.18,0,0,SKIN2,1);
-  rbox(x+0.22,baseY+1.88,z+0.02,0.06,0.16,0.18,0,0,SKIN2,1);
+  rbox(x,baseY+2.07,z+0.035,0.47,0.28,0.47,0,0,CAPC);            // a cap, not a black blob
+  rbox(x,baseY+2.19,z+0.035,0.36,0.10,0.36,0,0,shadeC(CAPC,1.10));
+  rbox(x,baseY+1.97,z-0.245,0.42,0.06,0.16,0,0,CAPC,1);          // brim at the front
+  rbox(x,baseY+1.88,z+0.10,0.45,0.12,0.30,0,0,HAIR,1);           // hair under the cap
+  rbox(x,baseY+1.93,z+0.195,0.44,0.36,0.06,0,0,HAIR,1);          // the back of the head is hair, not a face
+  rbox(x,baseY+1.86,z+0.20,0.30,0.10,0.05,0,0,shadeC(HAIR,1.18),1);
+  rbox(x-0.215,baseY+1.88,z+0.02,0.045,0.13,0.14,0,0,SKIN2,1);
+  rbox(x+0.215,baseY+1.88,z+0.02,0.045,0.13,0.14,0,0,SKIN2,1);
   // ---- face (front = -z), no outline on small features ----
   rbox(x-0.11,baseY+1.80,z-0.212,0.10,0.11,0.03,0,0,[250,248,244],1);
   rbox(x+0.11,baseY+1.80,z-0.212,0.10,0.11,0.03,0,0,[250,248,244],1);
@@ -1688,8 +1761,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r159 · 16:01';
-window.FINGERPRINT="4e5f7fa0";
+var BUILD='r171 · 16:47';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -2543,7 +2615,15 @@ function boot(){
   // GL_OK is null here (not tried yet): the menu must go up first and the context comes later
   syncHUD();
   showScreen('menu');
-  try{var bd=document.getElementById('build');if(bd)bd.textContent=BUILD;console.log('sotouh '+BUILD);}catch(e){}
+  try{
+    var bd=document.getElementById('build');
+    if(bd){
+      // the stamp is written into the served file; boot must not erase the hash that ties a screenshot to a build
+      var st=bd.getAttribute('data-stamp')||'';
+      bd.textContent=BUILD+(st?(' · '+st.split(' ')[0]):'');
+    }
+    console.log('sotouh '+BUILD);
+  }catch(e){}
   try{
     if(SAVE_NOTICE){
       var nb=document.getElementById('mBadSave');
@@ -2595,6 +2675,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else boot();
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50">r159 · 16:01</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="e98a2a4d 127088">r171 · 16:47 · e98a2a4d</div>
 </body>
 </html>
