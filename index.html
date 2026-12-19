@@ -116,6 +116,7 @@ h1{font-size:44px;font-weight:900;color:#ffe9a8;letter-spacing:2px;
     <div class="screen" id="menu">
       <h1>سطوح</h1>
       <div class="sub">اجري على أسطح القاهرة.<br>لمّ الفلوس، اقفز الفراغات، وابعد عن العوائق.<br>سحب لفوق = نطة، لتحت = تزحلق، يمين وشمال = غيّر الحارة.</div>
+      <div class="sub" id="mNoSave" style="display:none;color:#ffb4a2">المتصفح مش بيسمح بالحفظ هنا — نتيجتك وفلوسك هتضيع لما تقفل الصفحة. افتح اللينك في كروم عادي عشان تتحفظ.</div>
       <div class="stats">
         <div><b id="mBest">0</b><span>أحسن مسافة</span></div>
         <div><b id="mMoney">0</b><span>فلوس</span></div>
@@ -1557,7 +1558,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r66 · 08:47';
+var BUILD='r67 · 09:17';
 
 function loadGame(){
   try{
@@ -1567,10 +1568,17 @@ function loadGame(){
       SAVE.up=s.up||{spd:0,dj:0,mag:0,sh:0};
       SAVE.sound=s.sound!==false;
     }
-  }catch(e){}
+  }catch(e){storageBroken();}
+}
+var STORAGE_OK=true;
+function storageBroken(){
+  STORAGE_OK=false;
+  var n=document.getElementById('mNoSave');
+  if(n)n.style.display='block';
 }
 function saveGame(){
-  try{localStorage.setItem('sotouh_v1',JSON.stringify(SAVE));}catch(e){}
+  try{localStorage.setItem('sotouh_v1',JSON.stringify(SAVE));}
+  catch(e){storageBroken();}         // full, blocked, or a private window: say so instead of losing it silently
 }
 function moneyFlash(kind){
   var e=kind===2?el('hGem'):el('hMoney');
@@ -2242,6 +2250,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else boot();
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r66 · 08:47</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:10px/1.2 monospace;color:rgba(255,255,255,.32);pointer-events:none;z-index:50">r67 · 09:17</div>
 </body>
 </html>
