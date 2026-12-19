@@ -1841,7 +1841,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r197 · 18:03';
+var BUILD='r198 · 18:20';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -2290,7 +2290,7 @@ function render(){
     // stage-1 port: the same batches go through Three, and the real sun draws the shadow,
     // so the painted shadow quad is skipped here instead of doubling the real one
     resetDyn();
-    drawPlayer();
+    if(!CHAR.ready)drawPlayer();     // the box man only stands in until the rig is loaded
     drawCoins(GAME_T);
     drawParts();
     threeRender(ex,ey,ez,tx,ty,tz);
@@ -2767,7 +2767,7 @@ else boot();
    Same geometry, same per-face colours, same camera: the only difference is that
    a real DirectionalLight with a shadow map replaces the baked colour shading.
    The old renderer stays the default until this path passes its visual gate. */
-var THREE_ON=/[?&]three=1/.test(location.search);
+var THREE_ON=!/[?&]old=1/.test(location.search);   // Three is the renderer now; ?old=1 keeps the legacy path for comparison
 var T3={ready:false,ren:null,scene:null,cam:null,smesh:null,dmesh:null,light:null,fog:null,tried:false};
 
 function threeLoad(){
@@ -2817,6 +2817,12 @@ function threeInit(){
   dm.frustumCulled=false;dm.castShadow=true;dm.receiveShadow=true;sc.add(dm);
 
   T3.ready=true;T3.ren=R;T3.scene=sc;T3.cam=cam;T3.smesh=sm;T3.dmesh=dm;T3.light=sun;T3.fog=sc.fog;
+  // the rigged character rides on the same local repo: loader, then model
+  var s2=document.createElement('script');
+  s2.src='GLTFLoader.js';
+  s2.onload=function(){try{charLoad();}catch(e){console.warn('charLoad',e);}};
+  s2.onerror=function(){console.warn('GLTFLoader.js did not load');};
+  document.head.appendChild(s2);
 }
 
 // the batches store sRGB bytes, Three wants linear: without this every roof reads as a dark slab
@@ -2867,6 +2873,10 @@ function threeRender(ex,ey,ez,tx,ty,tz){
   // the sky pass leaves DEPTH_TEST off and BLEND on: force the state Three expects
   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.depthMask(true);
   gl.disable(gl.BLEND);gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);
+  var now=performance.now();
+  var dt=CHAR.last?Math.min(0.05,(now-CHAR.last)/1000):0.016;
+  CHAR.last=now;
+  charTick(dt);
   gl.clear(gl.DEPTH_BUFFER_BIT);
   if(R.resetState)R.resetState();
   R.render(T3.scene,cam);
@@ -2875,8 +2885,85 @@ function threeRender(ex,ey,ez,tx,ty,tz){
 }
 
 threeLoad();
+/* ================= real rigged character (CC0 glTF) =================
+   The box man is gone once this loads: a 1,854-triangle skinned model with its own
+   idle / run / jump / punch clips. Movement stays in code, the clips are in place. */
+var CHAR={ready:false,grp:null,mixer:null,actions:null,cur:'',last:0,loadTried:false};
+
+function charLoad(){
+  if(CHAR.loadTried||!window.THREE||!THREE.GLTFLoader)return;
+  CHAR.loadTried=true;
+  var L=new THREE.GLTFLoader();
+  L.load('male_casual.glb',function(g){
+    try{charAttach(g);}catch(e){console.warn('character attach failed',e);}
+  },undefined,function(e){console.warn('character load failed',e);});
+}
+
+function charAttach(g){
+  var model=g.scene;
+  model.traverse(function(o){
+    if(o.isMesh||o.isSkinnedMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;}
+  });
+  var bb=new THREE.Box3().setFromObject(model);
+  var h=Math.max(0.001,bb.max.y-bb.min.y);
+  var s=2.02/h;                       // the box man was 2.01 tall: same collision height, world untouched
+  model.scale.setScalar(s);
+  model.position.y=-bb.min.y*s;       // feet on the roof plane
+  var grp=new THREE.Group();
+  grp.add(model);
+  grp.rotation.y=Math.PI;             // the model faces +z, the runner faces -z
+  T3.scene.add(grp);
+  CHAR.grp=grp;
+  CHAR.mixer=new THREE.AnimationMixer(model);
+  CHAR.actions={};
+  for(var i=0;i<g.animations.length;i++){
+    var c=g.animations[i];
+    CHAR.actions[c.name]=CHAR.mixer.clipAction(c);
+  }
+  CHAR.ready=true;
+  charPlay('Man_Idle',0);
+}
+
+function charPlay(name,fade){
+  if(!CHAR.actions||!CHAR.actions[name])return;
+  if(CHAR.cur===name)return;
+  var next=CHAR.actions[name];
+  for(var k in CHAR.actions){var a=CHAR.actions[k];if(a!==next&&a.isRunning())a.fadeOut(fade===undefined?0.15:fade);}
+  next.reset().fadeIn(fade===undefined?0.15:fade).play();
+  CHAR.cur=name;
+}
+
+function charPunch(){
+  if(!CHAR.actions||!CHAR.actions['Man_Punch'])return;
+  var a=CHAR.actions['Man_Punch'];
+  a.setLoop(THREE.LoopOnce,1);
+  a.clampWhenFinished=true;
+  a.reset().fadeIn(0.08).play();
+  CHAR.cur='Man_Punch';
+  CHAR.mixer.addEventListener('finished',function(e){
+    if(e.action===a){CHAR.cur='';charPlay(charStateName(),0.15);}
+  },{once:true});
+}
+
+function charStateName(){
+  if(!P.alive)return 'Man_Death';
+  if(!P.grounded)return 'Man_Jump';
+  return 'Man_Run';
+}
+
+function charTick(dt){
+  if(!CHAR.ready)return;
+  var g=CHAR.grp;
+  g.position.set(P.x,P.y,P.z);
+  g.visible=P.alive||STATE==='over';
+  if(CHAR.cur!=='Man_Punch'){
+    var want=charStateName();
+    if(want!==CHAR.cur)charPlay(want,0.18);
+  }
+  CHAR.mixer.update(dt);
+}
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="ded2a5ba 138162">r197 · 18:03 · ded2a5ba</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="6e529f24 141379">r198 · 18:20 · 6e529f24</div>
 </body>
 </html>
