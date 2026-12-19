@@ -307,7 +307,19 @@ var SKY_FS=[
 SUN_GLSL,
 'void main(){',
 'vec3 hor=uHor*0.0039215686;vec3 top=uTop*0.0039215686;vec3 sun=uSunC*0.0039215686;',
-'vec3 c=mix(hor,top,pow(clamp(vUv.y,0.0,1.0),0.55));',   // a real vertical gradient: deep zenith, pale warm horizon
+'float y=clamp(vUv.y,0.0,1.0);',
+// three stops, not two: the sky deepens through a mid tone instead of blending straight from pale
+// horizon to zenith, and the horizon carries a warm glow band so the distance closes rather than
+// washing out into one flat value.
+'vec3 mid=mix(hor,top,0.46)*vec3(0.97,1.0,1.05);',
+'vec3 c=mix(hor,mid,smoothstep(0.0,0.44,y));',
+'c=mix(c,top,smoothstep(0.40,1.0,y));',
+'c+=hor*0.13*exp(-y*6.5);',
+// high thin cloud: a soft band broken into cells, only in the upper half, never over the sun disc
+'float cb=exp(-pow((y-0.66)*3.4,2.0));',
+'float cn=hash(vec2(floor(vUv.x*22.0),floor(y*34.0)));',
+'c+=vec3(0.030,0.028,0.025)*cb*(0.25+0.75*cn);',
+'c*=mix(1.0,0.94,y);',
 'c=sunAdd(c,sun,uSunP,uSunS,uAspect,uSunA);',
 'if(uStars>0.5){vec2 gq=floor(vUv*vec2(150.0,190.0));float h=hash(gq);',
 'float tw=0.55+0.45*sin(uTime*2.0+h*40.0);',
@@ -940,6 +952,34 @@ function mkPlatform(zStart,y,dist,safeStart){
   if(rnd()<0.68){                                // antenna mast, 3 m of it
     p.props.push({x:(rnd()<0.5?-1:1)*(p.halfW-0.45),z:p.z0-rr(2.2,Math.max(3.2,p.len-2.0)),k:7,s:rr(0.8,1.3),ph:rnd()*6.28});
   }
+  // ---- roof clutter, placed by ZONE, not scattered ----
+  // A Cairo roof is not evenly covered: it is clear where people walk and near the stair head, and
+  // packed along the parapets and against the back wall. Clusters of two and three, with gaps.
+  p.clutter=[];
+  var stairZ=null;
+  for(var sq=0;sq<p.props.length;sq++)if(p.props[sq].k===6)stairZ=p.props[sq].z;
+  function pushClutter(x,z,k,sc,ph){
+    if(stairZ!==null&&Math.abs(z-stairZ)<3.2)return;      // keep the stair head's approach clear
+    if(Math.abs(x)<2.95)return;                            // never inside the outer lane
+    p.clutter.push({x:x,z:z,k:k,s:sc,ph:ph});
+  }
+  for(var side2=-1;side2<=1;side2+=2){
+    var clusters=2+Math.floor(rnd()*2);
+    for(var ci2=0;ci2<clusters;ci2++){
+      var cz=p.z1+2.0+((ci2+0.35+rnd()*0.5)/clusters)*(Math.max(1,p.len-4.0));
+      var n2=1+Math.floor(rnd()*3);                        // one to three in a cluster
+      for(var ii=0;ii<n2;ii++){
+        var kk2=rnd();
+        var kk2i=kk2<0.34?0:(kk2<0.58?1:(kk2<0.82?2:3));
+        pushClutter(side2*(p.halfW-0.62-rnd()*0.42),cz+ii*0.75-rnd()*0.3,kk2i,0.8+rnd()*0.45,rnd());
+      }
+    }
+  }
+  // against the back wall, where things get put out of the way
+  if(rnd()<0.7){
+    var bxn=(rnd()<0.5?-1:1)*(1.6+rnd()*1.2);
+    pushClutter(bxn*1.9,p.z1+0.9+rnd()*0.5,rnd()<0.5?3:2,0.9+rnd()*0.3,rnd());
+  }
   // ---- neighbouring buildings (their roofs sit BELOW ours, like a Cairo roofscape) ----
   for(var b=0;b<6;b++){
     var sd=b%2?1:-1;
@@ -1048,7 +1088,7 @@ function drawPlatform(p,th){
   // no module, no grid: the screed is one slab, and what breaks it up is large-scale patch tone
   // (3-8 m, hashed per building) plus repairs, tar, dust and cracks. Nothing here repeats at a
   // unit scale, because a repeating module is the thing that reads as a bathroom floor.
-  var conc=mix3([138,133,121],warm,0.45);              // warm grey concrete, ~0x8a8579 after the theme tint
+  var conc=mix3([112,108,99],warm,0.38);              // warm grey concrete, ~0x8a8579 after the theme tint
   plate(x0,x1,p.z1,p.z0,p.y,conc,1.0);
   for(var pt=0;pt<11;pt++){
     var ph1=h32(p.bi*401+pt*37);
@@ -1113,6 +1153,39 @@ function drawPlatform(p,th){
     var sz3=p.z1+1.2+((h32(p.bi*97+st2*17)%1000)/1000)*(p.len-2.8);
     var sw2=1.2+((h32(p.bi*53+st2)%9)/9)*1.4, sl2=1.6+((h32(p.bi*59+st2)%7)/7)*1.8;
     plate(sx2,sx2+sw2,sz3,sz3+sl2,p.y+0.006,shade(bc,0.80),1.0,false,0.55);
+  }
+  // ---- the roof surface itself: water, gravel and a drain ----
+  // A real Cairo roof is grey, mottled and wet-stained, and every one of them has a drain in a low
+  // corner with a dark ring of standing water around it. Without this the slab reads as a pale plane.
+  for(var ws=0;ws<2;ws++){
+    var wx=x0+1.4+((h32(p.bi*811+ws*29)%1000)/1000)*Math.max(0.4,(x1-x0-3.2));
+    var wz=p.z1+1.6+((h32(p.bi*823+ws*31)%1000)/1000)*Math.max(0.4,(p.len-3.4));
+    var wr=1.0+((h32(p.bi*829+ws)%100)/100)*1.1;
+    plate(wx-wr,wx+wr,wz-wr,wz+wr,p.y+0.004,shade(bc,0.74),1.0,false,0.42);          // the wet patch
+    plate(wx-wr*0.55,wx+wr*0.55,wz-wr*0.55,wz+wr*0.55,p.y+0.005,shade(bc,0.62),1.0,false,0.38); // darker core
+    // the ring: water dries at the edge, so the rim is the darkest part of the stain
+    plate(wx-wr,wx+wr,wz-wr,wz-wr+0.13,p.y+0.007,shade(bc,0.50),1.0,false,0.75);
+    plate(wx-wr,wx+wr,wz+wr-0.13,wz+wr,p.y+0.007,shade(bc,0.50),1.0,false,0.75);
+    plate(wx-wr,wx-wr+0.13,wz-wr,wz+wr,p.y+0.007,shade(bc,0.50),1.0,false,0.75);
+    plate(wx+wr-0.13,wx+wr,wz-wr,wz+wr,p.y+0.007,shade(bc,0.50),1.0,false,0.75);
+  }
+  // the drain: a dark iron grating in a cast ring, always in a low corner
+  var drx=x0+0.95, drz=p.z1+0.95;
+  plate(drx-0.34,drx+0.34,drz-0.34,drz+0.34,p.y+0.012,shade(bc,0.58),1.0);           // cast ring
+  plate(drx-0.22,drx+0.22,drz-0.22,drz+0.22,p.y+0.016,[44,44,46],1.0);               // iron plate
+  for(var dg=0;dg<3;dg++){
+    var dz2=drz-0.13+dg*0.13;
+    plate(drx-0.19,drx+0.19,dz2-0.025,dz2+0.025,p.y+0.019,[20,20,22],1.0);           // grating slots
+  }
+  // gravel and grit: gathers along the parapets and the back wall, never on the walk line
+  for(var gv=0;gv<46;gv++){
+    var gh=h32(p.bi*907+gv*13);
+    var gside=(gh&1)?1:-1;
+    var gx2=gside*(Math.abs(x0)+0.12+((gh>>>3)%100)/100*1.15);
+    var gz2=p.z1+0.1+((gh>>>11)%1000)/1000*(p.len-0.2);
+    if(Math.abs(gx2)>Math.abs(x0))continue;
+    var gs2=0.05+((gh>>>21)%100)/100*0.10;
+    plate(gx2-gs2,gx2+gs2,gz2-gs2,gz2+gs2,p.y+0.003,shade(bc,((gh>>>5)&1)?0.68:1.10),1.0,false,0.75);
   }
   var JZ=p.z0-5.2;
   while(JZ>p.z1+1.2){
@@ -2266,7 +2339,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0,LASTFRAME_T=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r264 · 22:42';
+var BUILD='r268 · 22:47';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -3638,7 +3711,10 @@ function charTick(dt){
 // native sizes measured from each file's own POSITION accessors: these models are authored in
 // tiny units (the tank is 0.04 units tall), so each gets a scale that lands it at a real size and
 // a base offset that puts its lowest point on the roof plane.
-var PROP_FIT=[{scale:47.5,yOff:1.19},{scale:17.74,yOff:0},{scale:170,yOff:0},{scale:31.8,yOff:0.35}];
+// target heights in metres, chosen against the drums the roofs already carry (1.9 m tank, 1.1 m
+// dish, 0.85 m AC, 0.7 m crate stack). The scale is computed from each model's own bounding box at
+// load time, so a different file with different units still lands at the right size.
+var PROP_TARGET=[1.9,1.1,0.85,0.7];
 var PROP={models:[],ready:false,tried:false,names:['tank','dish','ac','crate'],cap:260,mesh:[]};
 function propLoad(){
   if(PROP.tried||!window.THREE||!THREE.GLTFLoader)return;
@@ -3649,9 +3725,13 @@ function propLoad(){
     L.load('models/props/'+nm+'.glb',function(g){
       var root=g.scene, meshes=[];
       root.traverse(function(o){if(o.isMesh)meshes.push(o);});
+      var bb=new THREE.Box3().setFromObject(root);
+      var hh=Math.max(1e-6,bb.max.y-bb.min.y);
+      var sc=(PROP_TARGET[idx]||1.0)/hh;
+      root.userData.fit={scale:sc,yOff:-bb.min.y*sc};
       // flatten to a single geometry per model: merge by material is overkill at this triangle count,
       // so keep the meshes and instance each one
-      PROP.models[idx]={root:root,meshes:meshes};
+      PROP.models[idx]={root:root,meshes:meshes,fit:root.userData.fit};
       if(--left===0)propBuild();
     },undefined,function(e){console.warn('prop '+nm+' failed',e);if(--left===0)propBuild();});
   });
@@ -3674,9 +3754,9 @@ function propBuild(){
 // built lazily: this file is parsed before three.min.js has loaded, and constructing a THREE object
 // at parse time throws and kills every declaration after it (which is why the props loaded but
 // nothing was ever placed)
-var PROP_M=null,PROP_Q=null,PROP_P=null,PROP_S=null;
+var PROP_M=null,PROP_Q=null,PROP_P=null,PROP_S=null,PROP_UP=null;
 function propTick(){
-  if(!PROP_M){PROP_M=new THREE.Matrix4();PROP_Q=new THREE.Quaternion();PROP_P=new THREE.Vector3();PROP_S=new THREE.Vector3();}
+  if(!PROP_M){PROP_M=new THREE.Matrix4();PROP_Q=new THREE.Quaternion();PROP_P=new THREE.Vector3();PROP_S=new THREE.Vector3();PROP_UP=new THREE.Vector3(0,1,0);}
   // GLTFLoader arrives in its own script after three.min.js, so the first attempt inside threeInit
   // can run before the loader exists. Keep asking until it does.
   if(!PROP.ready&&!PROP.tried)propLoad();
@@ -3687,16 +3767,20 @@ function propTick(){
   for(var pi=0;pi<W.plats.length;pi++){
     var p=W.plats[pi];
     if(p.z0<P.z-40||p.z1>P.z+140)continue;                 // only what the camera can see
-    for(var ci=0;ci<p.props.length;ci++){
-      var pr=p.props[ci];
+    var cl=p.clutter||[];
+    for(var ci=0;ci<cl.length;ci++){
+      var pr=cl[ci];
       var model=pr.k===0?0:(pr.k===1?2:(pr.k===2?3:1));     // tank, AC, coop->crate, laundry->dish
-      var fit=PROP_FIT[model]||PROP_FIT[0];
-      var s=(pr.s||1)*fit.scale*0.62;
+      var md=PROP.models[model];if(!md||!md.fit)continue;
+      var fit=md.fit;
+      var s=fit.scale*(0.85+((pr.s||1)-0.85)*0.5);
       var mset=PROP.mesh.filter(function(o){return o.model===model;});
       for(var kk=0;kk<mset.length;kk++){
         var o=mset[kk];
         if(o.im.count>=PROP.cap)continue;
-        PROP_Q.setFromAxisAngle(new THREE.Vector3(0,1,0),pr.ph||0);
+        // face the track: items sit against the parapets with their working side toward the roof
+        var yaw=(pr.x<0?Math.PI*0.5:-Math.PI*0.5)+((pr.ph||0)%1.0)*0.9-0.45;
+        PROP_Q.setFromAxisAngle(PROP_UP,yaw);
         PROP_P.set(pr.x,p.y+fit.yOff*(s/fit.scale),pr.z);
         PROP_S.set(s,s,s);
         PROP_M.compose(PROP_P,PROP_Q,PROP_S);
@@ -3708,6 +3792,6 @@ function propTick(){
 }
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="e1b23dbd 184827">r264 · 22:42 · e1b23dbd</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="c5068c57 189569">r268 · 22:47 · c5068c57</div>
 </body>
 </html>
