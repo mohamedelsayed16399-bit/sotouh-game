@@ -952,12 +952,13 @@ function hit(ob){
 function die(reason){
   if(!P.alive)return;
   P.alive=false;P.deathReason=reason;
-  CAM.shake=1.1;CAM.shakeT=0.5;sDie();
+  CAM.shake=1.1;CAM.shakeT=0.5;
   CAM.deathX=P.x*0.24;
   CAM.deathY=(CAM.goodY!==undefined)?CAM.goodY:Math.max(CAM.y,P.y+6.4);
   CAM.deathZ=(CAM.goodZ!==undefined)?CAM.goodZ:P.z+10.4;
-  spark(P.x,P.y+0.9,P.z,[255,140,80],18);
   onDeath();
+  try{sDie();}catch(e){}
+  try{spark(P.x,P.y+0.9,P.z,[255,140,80],18);}catch(e){}
 }
 
 /* ---------- fx ---------- */
@@ -1110,14 +1111,16 @@ function audioInit(){
   if(AUD.ctx)return;
   var C=window.AudioContext||window.webkitAudioContext;
   if(!C)return;
-  try{AUD.ctx=new C();}catch(e){return;}
-  AUD.master=AUD.ctx.createGain();AUD.master.gain.value=0.9;AUD.master.connect(AUD.ctx.destination);
-  AUD.music=AUD.ctx.createGain();AUD.music.gain.value=0.22;AUD.music.connect(AUD.master);
-  AUD.sfx=AUD.ctx.createGain();AUD.sfx.gain.value=0.5;AUD.sfx.connect(AUD.master);
-  AUD.next=AUD.ctx.currentTime+0.08;
-  AUD.timer=setInterval(schedMusic,25);
+  try{
+    AUD.ctx=new C();
+    AUD.master=AUD.ctx.createGain();AUD.master.gain.value=0.9;AUD.master.connect(AUD.ctx.destination);
+    AUD.music=AUD.ctx.createGain();AUD.music.gain.value=0.22;AUD.music.connect(AUD.master);
+    AUD.sfx=AUD.ctx.createGain();AUD.sfx.gain.value=0.5;AUD.sfx.connect(AUD.master);
+    AUD.next=AUD.ctx.currentTime+0.08;
+    AUD.timer=setInterval(schedMusic,25);
+  }catch(e){AUD.ctx=null;AUD.on=false;}
 }
-function audioResume(){audioInit();if(AUD.ctx&&AUD.ctx.state==='suspended')AUD.ctx.resume();}
+function audioResume(){try{audioInit();if(AUD.ctx&&AUD.ctx.state==='suspended')AUD.ctx.resume();}catch(e){}}
 function setSound(on){
   AUD.on=on;SAVE.sound=on;
   if(AUD.master)AUD.master.gain.value=on?0.9:0.0;
@@ -1125,6 +1128,7 @@ function setSound(on){
 }
 function tone(freq,dur,type,gain,dest,freq2,delay){
   if(!AUD.ctx||!AUD.on)return;
+  try{
   var t0=AUD.ctx.currentTime+(delay||0);
   var o=AUD.ctx.createOscillator(),g=AUD.ctx.createGain();
   o.type=type||'sine';o.frequency.setValueAtTime(freq,t0);
@@ -1133,9 +1137,11 @@ function tone(freq,dur,type,gain,dest,freq2,delay){
   g.gain.linearRampToValueAtTime(gain||0.25,t0+0.012);
   g.gain.exponentialRampToValueAtTime(0.0008,t0+dur);
   o.connect(g);g.connect(dest||AUD.sfx);o.start(t0);o.stop(t0+dur+0.03);
+  }catch(e){}
 }
 function noise(dur,gain,hp,f0,f1,dest){
   if(!AUD.ctx||!AUD.on)return;
+  try{
   var t0=AUD.ctx.currentTime,len=Math.floor(AUD.ctx.sampleRate*dur);
   var buf=AUD.ctx.createBuffer(1,len,AUD.ctx.sampleRate),d=buf.getChannelData(0);
   for(var i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len);
@@ -1144,6 +1150,7 @@ function noise(dur,gain,hp,f0,f1,dest){
   if(f1)f.frequency.exponentialRampToValueAtTime(f1,t0+dur);
   var g=AUD.ctx.createGain();g.gain.value=gain||0.2;
   src.connect(f);f.connect(g);g.connect(dest||AUD.sfx);src.start(t0);
+  }catch(e){}
 }
 function sCoin(){tone(1180,0.1,'triangle',0.16);tone(1760,0.09,'triangle',0.1,null,2200,0.035);}
 function sGem(){tone(880,0.12,'sine',0.18);tone(1320,0.14,'sine',0.14,null,1400,0.05);tone(1760,0.16,'sine',0.1,null,1900,0.1);}
@@ -1273,7 +1280,7 @@ function renderShop(){
     (function(u,lv,price){
       btn.onclick=function(){
         if(SAVE.money<price||upVal(u.k)>=u.prices.length)return;
-        SAVE.money-=price;SAVE.up[u.k]=upVal(u.k)+1;saveGame();sBuy();renderShop();syncHUD();
+        SAVE.money-=price;SAVE.up[u.k]=upVal(u.k)+1;saveGame();renderShop();syncHUD();try{sBuy();}catch(e){}
         if(u.k==='sh'){P.shield=upVal('sh');}
       };
     })(u,lv,price);
@@ -1391,12 +1398,12 @@ function bindInput(){
     else if(e.code==='ArrowLeft'){e.preventDefault();moveLane(-1);}
   });
   // menus
-  el('btnPlay').onclick=function(){sClick();startGame();};
-  el('btnAgain').onclick=function(){sClick();startGame();};
-  el('btnMenu').onclick=function(){sClick();toMenu();};
-  el('btnShop').onclick=function(){sClick();renderShop();showScreen('shop');STATE='shop';};
-  el('btnShop2').onclick=function(){sClick();renderShop();showScreen('shop');STATE='shop';};
-  el('btnBack').onclick=function(){sClick();showScreen(STATE==='dead'?'over':'menu');STATE=STATE==='dead'?'dead':'menu';};
+  el('btnPlay').onclick=function(){startGame();try{sClick();}catch(e){}};
+  el('btnAgain').onclick=function(){startGame();try{sClick();}catch(e){}};
+  el('btnMenu').onclick=function(){toMenu();try{sClick();}catch(e){}};
+  el('btnShop').onclick=function(){renderShop();showScreen('shop');STATE='shop';try{sClick();}catch(e){}};
+  el('btnShop2').onclick=function(){renderShop();showScreen('shop');STATE='shop';try{sClick();}catch(e){}};
+  el('btnBack').onclick=function(){showScreen(STATE==='dead'?'over':'menu');STATE=STATE==='dead'?'dead':'menu';try{sClick();}catch(e){}};
   el('btnSound').onclick=function(){
     setSound(!SAVE.sound);audioResume();
     el('btnSound').textContent='الصوت: '+(SAVE.sound?'شغال':'مقفول');
