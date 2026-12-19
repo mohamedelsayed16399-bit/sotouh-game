@@ -1841,7 +1841,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r195 · 17:34';
+var BUILD='r197 · 18:03';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -2774,7 +2774,7 @@ function threeLoad(){
   if(!THREE_ON||T3.tried)return;
   T3.tried=true;
   var s=document.createElement('script');
-  s.src='vendor/three.min.js';
+  s.src='three.min.js';
   s.onload=function(){try{threeInit();}catch(e){console.warn('three init failed',e);}};
   s.onerror=function(){console.warn('three.min.js did not load');};
   document.head.appendChild(s);
@@ -2801,7 +2801,7 @@ function threeInit(){
   // sky bounce from above, roof bounce from below: no face is ever pure black
   sc.add(new THREE.HemisphereLight(0xffffff,0x707070,0.55));
 
-  var sun=new THREE.DirectionalLight(0xfff4e2,0.95);
+  var sun=new THREE.DirectionalLight(0xfff4e2,0.55);
   sun.castShadow=true;
   sun.shadow.mapSize.set(1024,1024);
   var oc=sun.shadow.camera;
@@ -2819,6 +2819,9 @@ function threeInit(){
   T3.ready=true;T3.ren=R;T3.scene=sc;T3.cam=cam;T3.smesh=sm;T3.dmesh=dm;T3.light=sun;T3.fog=sc.fog;
 }
 
+// the batches store sRGB bytes, Three wants linear: without this every roof reads as a dark slab
+function s2l(v){v*=0.0039215686;return v<=0.04045?v/12.92:Math.pow((v+0.055)/1.055,2.4);}
+
 // copy one 7-float batch (x,y,z, r,g,b, a) into a Three geometry
 function t3set(mesh,arr,count,fresh){
   if(count<3){mesh.visible=false;return;}
@@ -2835,7 +2838,7 @@ function t3set(mesh,arr,count,fresh){
   var pa=pos.array,ca=col.array,i,j;
   for(i=0,j=0;i<count;i++,j+=7){
     pa[i*3]=arr[j];pa[i*3+1]=arr[j+1];pa[i*3+2]=arr[j+2];
-    ca[i*3]=arr[j+3]*0.0039215686;ca[i*3+1]=arr[j+4]*0.0039215686;ca[i*3+2]=arr[j+5]*0.0039215686;
+    ca[i*3]=s2l(arr[j+3]);ca[i*3+1]=s2l(arr[j+4]);ca[i*3+2]=s2l(arr[j+5]);
   }
   pos.needsUpdate=true;col.needsUpdate=true;
   g.setDrawRange(0,count);
@@ -2874,6 +2877,6 @@ function threeRender(ex,ey,ez,tx,ty,tz){
 threeLoad();
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="f28dc1a3 138004">r195 · 17:34 · f28dc1a3</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="ded2a5ba 138162">r197 · 18:03 · ded2a5ba</div>
 </body>
 </html>
