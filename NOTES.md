@@ -293,4 +293,32 @@ The earlier diagnosis ("the geometry inside the file") was reading a file-protoc
 model defect. Close that item.
 
 The ledge-grab overlay uses `window.__MVP`, exported from `render()` after `mul4(mvp,proj,view)`,
-so the hand is placed with the same matrix that drew the frame. No guessed screen position.
+so it is placed with the same matrix that drew the frame. No guessed screen position.
+
+---
+
+# NOTES — the save mark, and the safe-area gate (r323)
+
+**The grab mark was never a projection failure.** The suspicion was that the roof edge sits off
+screen during a save, so the projected point came back null. Measured on the real grab path
+(360x800, dpr 2): the edge projects to ndc (-0.107, -0.033) with clip w = 31.3, and the runner to
+(-0.107, 0.020) with w = 31.5. Both in frame, both fine. The old hand was drawn at the edge, and
+the edge is 0.30 m in front of the runner's own feet, so the hand landed **inside his body** and
+read as nothing. The bug was overlap, not projection.
+
+What is drawn now: a gold ring that pops around the runner, the word **مسكتك** above his head, and
+a thin flash along the edge. Anchored to the runner because he is the one point the chase camera
+always keeps in frame. 250 ms, then gone. If the projection ever refuses, nothing is drawn; there
+is no fallback coordinate pretending a save happened somewhere.
+
+**The safe-area gate** (`qa/safearea.js`, in `qa/run-all.sh`): every control has to sit at least
+48 px above the bottom edge and at least 32 px in from the left, right and top edges at 360x800,
+because a thumb reaching closer than that starts an Android gesture instead of a tap. The gate
+measures the list the game publishes in `window.__CTRLS`, and a visible button that is **not** in
+that list fails too, so a control added later cannot pass unmeasured. Exit 2 when the registry is
+missing: nothing measured is not a pass. `--selftest` moves a control to left 12 px and expects
+the gate to catch it, which is how the gate itself is checked.
+
+Current result: 42 placements across 7 screens, all inside the rule. Smallest inset is 32 px
+(`btnJump` left, `btnSlide` right). Warning, not a failure: 16 placements are under 44x44 - the
+menu ghost buttons are 42 px tall and the shop buy buttons are 31 px tall.
