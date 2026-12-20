@@ -246,3 +246,30 @@ plate. The kit was not a colour, it was a `var` out of scope. The flatness was n
 was the fog's near plane.
 
 Cost: 4 draw calls, 53.6 k triangles. Nothing here adds a draw call.
+
+---
+
+# NOTES — the teaching zone (r319)
+
+The first thing that killed a new player was not an obstacle. It was the first roof edge: the
+first roof was 26 m, so at the starting speed the edge arrived 2.2 s in, while the tutorial line
+was still on screen. Measured with no input: death at 24-56 m, before anything had been taught.
+
+What changed:
+
+- **The lane strip.** The lane mechanic existed (a 34 px horizontal swipe) with nothing on the
+  screen saying so, while the menu promised it. Three cells between jump and slide: the lane you
+  are in is solid gold with a ring, the other two carry arrows toward the lane they take you to,
+  and every cell is tappable. `#lanes` is `direction:ltr` on purpose: the page is RTL and a flex
+  row would otherwise lay the strip out right-to-left, putting "move left" under the right arrow.
+- **The first roof is 58 m** (5 s of runway instead of 2.2 s), and the edge explains itself
+  ("اسحب لفوق تنط الفراغ") every time it comes up until the player has actually jumped once.
+- **The first 200 m are a classroom:** flat roofs, gaps capped at 30% of the jump range, and no
+  obstacles until 200 m. The first obstacle is always a single lane, with the lane hint 34 m out.
+- **One ledge grab per run:** a jump that comes up short is caught on the far edge once, then never
+  again. Measured: the "jumps as soon as the edge is visible" player went from 92-170 m to
+  177-196 m. A player who jumps when the edge looks 2-6 m away reaches 407-889 m (394-845 before).
+
+Open: the gross-early-jumper still dies just under 200 m, because the one grab is spent at the
+first gap and the next one kills them. A second grab, or a longer jump inside the classroom, would
+close it — neither is in yet, and both change how the game feels for a good player.

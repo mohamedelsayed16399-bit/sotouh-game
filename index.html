@@ -60,6 +60,23 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;opacity:0;
 #spring{position:absolute;left:58px;bottom:128px;width:12px;height:96px;pointer-events:none;opacity:0;transition:opacity .12s}
 #spring i{position:absolute;left:0;bottom:0;width:12px;height:0;border-radius:6px;background:linear-gradient(180deg,#ffd76a,#ff9a3c 55%,#e8562f);box-shadow:0 0 8px rgba(255,180,80,.55)}
 #spring.on{opacity:1}
+/* three cells between the two buttons: the lane you are in, and a target you can tap.
+   The mechanic existed (a horizontal swipe) but nothing on the screen said so, so the menu
+   line promised something the player could not see. 128x34 fits between jump and slide at 360. */
+/* direction:ltr so cell 0 is the LEFT lane on screen: the page is RTL and a row of flex children
+   would otherwise lay the strip out right-to-left, putting "move left" under the right arrow */
+#lanes{position:absolute;bottom:32px;left:50%;transform:translateX(-50%);display:flex;gap:5px;pointer-events:auto;direction:ltr}
+#lanes i{width:40px;height:34px;border-radius:9px;border:1.5px solid rgba(255,255,255,.34);
+  background:rgba(12,8,26,.5);display:block;position:relative;transition:background .12s,border-color .12s}
+#lanes i:before{content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
+/* the two side cells carry an arrow: that is the lane the tap takes you to */
+#lanes i.l:before{width:0;height:0;border-top:7px solid transparent;border-bottom:7px solid transparent;border-right:10px solid rgba(255,255,255,.8)}
+#lanes i.r:before{width:0;height:0;border-top:7px solid transparent;border-bottom:7px solid transparent;border-left:10px solid rgba(255,255,255,.8)}
+#lanes i.m:before{width:10px;height:10px;border-radius:50%;background:rgba(255,255,255,.8)}
+/* the lane you are in: solid gold, dark dot, and a ring that reads from across the screen */
+#lanes i.on{background:linear-gradient(180deg,#ffe08a,#ffab3d);border-color:#ffe9b0;
+  box-shadow:0 0 0 2px rgba(255,214,120,.35),0 0 12px rgba(255,180,80,.55)}
+#lanes i.on:before{width:14px;height:14px;border:0;border-radius:50%;background:#2a1503}
 #btnSlide{position:absolute;bottom:26px;right:18px;width:76px;height:76px;border-radius:50%;pointer-events:auto;
   background:radial-gradient(circle at 35% 30%,rgba(70,120,180,.92),rgba(30,70,130,.9) 60%,rgba(16,40,84,.88));
   border:2px solid rgba(190,235,255,.75);display:flex;align-items:center;justify-content:center;color:#ffffff;font-weight:900;font-size:14px;text-shadow:0 1px 3px rgba(0,20,40,.9)}
@@ -136,6 +153,7 @@ h1{font-size:44px;font-weight:900;color:#ffe9a8;letter-spacing:2px;
       <div id="spring"><i></i></div>
       <div id="btnJump">نطة<span id="djBadge">×2</span></div>
       <div id="btnSlide">تزحلق</div>
+      <div id="lanes"><i class="l"></i><i class="m"></i><i class="r"></i></div>
       <div class="hint" id="hint"></div>
     </div>
 
@@ -958,7 +976,10 @@ function mkPlatform(zStart,y,dist,safeStart){
     if(prevZ-z<step)continue;                     // same floor inside one roof
     if(z>LASTZ-Math.max(6.5,speedAt(pdist)*0.72))continue;   // ...and across roof edges
     var r=rnd();
-    if(pdist<120){continue;}                      // first 120m: pure gap-running, no obstacles
+    if(pdist<200){continue;}
+    // the first obstacle a player meets is one lane, never a bar or a crate: one clear decision,
+    // with the lane hint firing 34 m before it
+    if(pdist<260)r=0.75;                      // first 200 m: pure gap-running, no obstacles
     if(r<0.30&&z>p.z1+BAR_EDGE_MIN){ // overhead bar spanning all lanes -> slide (raised: the slide must actually appear)
       p.obs.push({t:'bar',lane:-1,z:z,w:9.0,h:0.9,yb:1.15,yt:2.1,col:th.accent[Math.floor(rnd()*4)]});LASTZ=z;
     }else if(r<0.50&&z>p.z1+10.0){ // full-width low crate -> jump
@@ -1127,7 +1148,7 @@ function mkObs(th,z,lane,dist){
 /* ---------- generation ---------- */
 function ensureWorld(dist){
   var v=speedAt(dist), th=THEMES[W.themeIdx];
-  if(!W.plats.length){var p0=mkPlatform(8,0,dist,26);p0.len=26;p0.z1=p0.z0-26;W.plats.push(p0);}
+  if(!W.plats.length){var p0=mkPlatform(8,0,dist,58);p0.len=58;p0.z1=p0.z0-58;W.plats.push(p0);}
   var guard=0;
   while(W.plats[W.plats.length-1].z1>P.z-115&&guard++<40){
     var last=W.plats[W.plats.length-1];
@@ -1143,6 +1164,9 @@ function ensureWorld(dist){
     var rLo=0.40+(0.70-0.40)*t;                        // bottom of the band
     var gapMax=Math.max(2.2,range*Math.min(rHi*th.gapMul,0.78)*(1-climb*0.34));
     var gapMin=Math.min(gapMax,Math.max(2.0,range*rLo*(1-climb*0.34)));
+    // the first 200 m are a classroom: flat roofs, short gaps, nothing to hit. A new player has
+    // to be able to clear every edge with an ordinary tap before the game starts asking for more.
+    if(dist<200){y=last.y;climb=0;gapMax=Math.min(gapMax,range*0.30);gapMin=Math.min(gapMax,Math.max(1.4,range*0.22));}
     var gap=rr(gapMin,gapMax);
     W.plats.push(mkPlatform(last.z1-gap,y,dist));
     validPair(last,W.plats[W.plats.length-1]);
@@ -2027,17 +2051,20 @@ function speedMul(){return 1+0.055*upVal('spd');}
 
 function resetPlayer(){
   P.lane=1;P.x=0;P.y=0;P.vy=0;P.z=0;P.dist=0;P.grounded=true;P.jumps=0;P.slide=0;P.impossible=0;
-  P.alive=true;P.phase=0;P.shield=upVal('sh')>0?upVal('sh'):0;P.falling=false;
+  P.alive=true;P.phase=0;P.shield=upVal('sh')>0?upVal('sh'):0;P.falling=false;P.ledgeUsed=false;
   P.usedRevive=false;
   GAME_T=0;
   if(typeof TAUGHT!=='undefined')TAUGHT={};   // a new run teaches again, once per mechanic
   W.plats=[];W.coins=[];W.gems=[];W.themeIdx=5;W.themeDist=0;W.themeSeen=false;OBS_N=0;LASTZ=999;BI=0;moneyFlashT=0;
   W.themeFade=1;W.prevThemeIdx=5;
   W.statDirty=true;PARTS.length=0;
-  var p0=mkPlatform(8,0,0,26);p0.len=26;p0.z1=p0.z0-26;W.plats.push(p0);
+  // the first roof was 26 m: at the starting speed the edge arrived 2.2 s in, before a new
+  // player could read a line of text. 58 m gives five seconds of runway.
+  var p0=mkPlatform(8,0,0,58);p0.len=58;p0.z1=p0.z0-58;W.plats.push(p0);
   ensureWorld(0);
   buildStatic();
   CAM.x=P.x;CAM.y=P.y+4;CAM.z=8;CAM.shake=0;
+  syncLanes();
 }
 
 function platformAt(x,z){
@@ -2051,6 +2078,7 @@ function playerH(){return P.slide>0?0.85:1.6;}
 
 function doJump(power){
   if(!P.alive)return;
+  if(typeof TAUGHT!=='undefined')TAUGHT.jump=1;   // once they jump, the edge stops explaining itself
   if(window.__LOGJUMPS)JUMPLOG.push({d:Math.round(P.dist),p:Math.round(power*100)/100,g:P.grounded?1:0});
   var canDbl=upVal('dj')>0;
   if(P.grounded){
@@ -2073,7 +2101,16 @@ function doSlide(){
 }
 function moveLane(d){
   var nl=clamp(P.lane+d,0,2);
-  if(nl!==P.lane){P.lane=nl;sSwoosh();}
+  if(nl!==P.lane){P.lane=nl;sSwoosh();syncLanes();}
+}
+function syncLanes(){
+  var L=document.querySelectorAll('#lanes i');
+  for(var i=0;i<L.length;i++){
+    // the position class carries the arrow; overwriting it with 'on' alone left the two side
+    // cells blank, which is exactly the "does not look tappable" problem this strip exists to fix
+    var base=(i===0?'l':(i===2?'r':'m'));
+    L[i].className=base+((i===P.lane)?' on':'');
+  }
 }
 
 function updatePlayer(dt){
@@ -2098,6 +2135,22 @@ function updatePlayer(dt){
   if(!P.grounded){
     P.vy-=G*dt;
     P.y+=P.vy*dt;
+    // one ledge grab per run: a jump that comes up just short is caught on the far edge instead
+    // of ending the run. It teaches the gap without punishing the first mistake, and it is gone
+    // after the first use so the game is never playing itself.
+    if(!P.ledgeUsed&&P.vy<0){
+      var nx=roofAfter(P.z);
+      if(nx){
+        var ahead=nx.z0-P.z;                       // metres to the far roof's near edge
+        if(ahead>-0.5&&ahead<2.8&&P.y<nx.y+0.9&&P.y>nx.y-2.8){
+          P.z=nx.z0-0.30;P.y=nx.y;P.vy=0;P.grounded=true;P.jumps=0;P.ledgeUsed=true;
+          P.lastY=P.y;CAM.goodY=P.y+6.2;CAM.goodZ=P.z+10.4;CAM.goodX=CAM.x;CAM.goodTY=P.y+3.0;CAM.goodTZ=P.z-16.0;
+          hint('مسكت الحرف — اسحب لفوق أطول المرة الجاية',2200);
+          sLand();dust(P.x,P.y,P.z,6);
+          return;
+        }
+      }
+    }
     var p2=platformAt(P.x,P.z);
     if(p2&&P.vy<=0&&P.y<=p2.y+0.02&&P.y>p2.y-0.9){
       P.y=p2.y;P.grounded=true;P.jumps=0;P.vy=0;P.lastY=P.y;CAM.goodY=P.y+6.2;CAM.goodZ=P.z+10.4;CAM.goodX=CAM.x;CAM.goodTY=P.y+3.0;CAM.goodTZ=P.z-16.0;
@@ -2560,7 +2613,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0,LASTFRAME_T=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r315 · 03:12';
+var BUILD='r319 · 10:24';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -3197,6 +3250,12 @@ function teachTick(){
   }
   for(i=0;i<W.coins.length;i++){o=W.coins[i];if(o.got)continue;dz=o.z-P.z;if(dz<-9&&dz>-14){var ac=-dz;if(ac<bestCoin)bestCoin=ac;}}
   for(i=0;i<W.gems.length;i++){o=W.gems[i];if(o.got)continue;dz=o.z-P.z;if(dz<-9&&dz>-14){var ag=-dz;if(ag<bestGem)bestGem=ag;}}
+  // the first thing that can kill you is the roof edge, and no obstacle teaches it: it says
+  // itself, every time it comes up, until the player has actually jumped once
+  if(!TAUGHT.jump){
+    var pl0=platformAt(P.x,P.z);
+    if(pl0){var edgeD=P.z-pl0.z1;if(edgeD>4&&edgeD<19)hint('اسحب لفوق تنط الفراغ',2400);}
+  }
   // one line per tick at most, but a tank is not blocked forever by a bar that was taught earlier
   var fired=false;
   if(bestBar<34&&!TAUGHT.slide){teachOnce('slide','اسحب لتحت تتزحلق تحت العائق',2600);fired=true;}
@@ -3571,6 +3630,16 @@ function boot(){
   window.addEventListener('pagehide',function(){
     if(!window.__SIM){try{saveGame();}catch(e){}}
   },false);
+  // the lane strip is a control, not only a readout: tap a cell to run to that lane. Its own
+  // handler stops the event, or the wrap would also read the tap as a jump.
+  (function(){var L=document.querySelectorAll('#lanes i');
+    for(var i=0;i<L.length;i++){(function(idx){L[idx].addEventListener('pointerdown',function(ev){
+      if(ev&&ev.preventDefault)ev.preventDefault();
+      if(ev&&ev.stopPropagation)ev.stopPropagation();
+      if(STATE!=='play'||!P.alive)return;
+      var d=idx-P.lane;if(d)moveLane(d>0?1:-1);syncLanes();
+    },false);})(i);}
+  })();
   // three taps on the build stamp bring the frame counter up, no URL to type on a phone
   (function(){var bs=document.getElementById('build');if(!bs)return;var n=0,t=0;
     bs.addEventListener('pointerdown',function(ev){if(ev&&ev.preventDefault)ev.preventDefault();
@@ -4256,6 +4325,6 @@ function propTick(){
 }
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:auto;cursor:pointer;z-index:50" data-stamp="b05a484f 0949">r318 · 09:49 · b05a484f</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:auto;cursor:pointer;z-index:50" data-stamp="3936f7f9 224631">r319 · 10:24 · 3936f7f9</div>
 </body>
 </html>
