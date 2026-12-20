@@ -99,14 +99,21 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;opacity:0;
 #hintV b{border-bottom-color:rgba(255,235,180,.9);left:22px;top:2px}
 #hintV.on i{animation:swV 1.7s ease-in-out infinite}
 @keyframes swV{0%,100%{transform:translateY(16px);opacity:.35}55%{transform:translateY(-22px);opacity:1}}
-/* the ledge grab has to read as a save: a hand on the edge and one flash along it, 250 ms */
-#grabHand{position:absolute;width:26px;height:30px;pointer-events:none;z-index:8;opacity:0;margin-left:-13px;margin-top:-15px}
-#grabHand span{position:absolute;left:0;top:8px;width:26px;height:20px;border-radius:8px 8px 10px 10px;
-  background:linear-gradient(180deg,#f7d9a8,#d9a86a);box-shadow:0 0 10px rgba(255,210,140,.6)}
-#grabHand b{position:absolute;left:4px;top:0;width:6px;height:12px;border-radius:4px;background:#f2d0a0;
-  box-shadow:8px 2px 0 #f2d0a0,16px 4px 0 #f2d0a0}
-#grabHand.on{animation:grabIn .25s ease-out}
-@keyframes grabIn{0%{opacity:0;transform:translateY(-10px) scale(1.2)}35%{opacity:1;transform:translateY(0) scale(1)}100%{opacity:0;transform:translateY(8px) scale(1)}}
+/* The ledge grab has to read as a save. The first version drew a hand on the roof edge, and the
+   edge is 0.30 m in front of the runner's own feet, so the hand landed inside his body and read as
+   nothing. The mark now goes where the eye already is: a ring that pops around the runner and the
+   word above his head, 250 ms, then gone. Measured on 360x800: the edge projects to ndc
+   (-0.107,-0.033) and the runner to (-0.107,0.020), so neither was ever off screen; the problem
+   was overlap, not projection. A thin flash still runs along the edge so the save names its cause. */
+#grabRing{position:absolute;width:96px;height:96px;border-radius:50%;pointer-events:none;z-index:8;opacity:0;
+  margin-left:-48px;margin-top:-48px;border:3px solid rgba(255,230,160,.95);
+  box-shadow:0 0 20px rgba(255,190,90,.8),inset 0 0 16px rgba(255,220,150,.35)}
+#grabRing.on{animation:grabRing .25s ease-out}
+@keyframes grabRing{0%{opacity:0;transform:scale(.55)}22%{opacity:1;transform:scale(.95)}100%{opacity:0;transform:scale(1.35)}}
+#grabTxt{position:absolute;width:80px;margin-left:-40px;text-align:center;pointer-events:none;z-index:9;opacity:0;
+  color:#fff3d2;font-size:16px;font-weight:900;text-shadow:0 2px 6px rgba(0,0,0,.9),0 0 14px rgba(255,190,90,.7)}
+#grabTxt.on{animation:grabTxt .25s ease-out}
+@keyframes grabTxt{0%{opacity:0;transform:translateY(8px)}18%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(-16px)}}
 #grabFlash{position:absolute;height:3px;pointer-events:none;z-index:8;opacity:0;
   background:linear-gradient(90deg,rgba(255,226,150,0),rgba(255,236,180,.95),rgba(255,226,150,0))}
 #grabFlash.on{animation:grabFl .25s ease-out}
@@ -190,7 +197,8 @@ h1{font-size:44px;font-weight:900;color:#ffe9a8;letter-spacing:2px;
       <div id="lanes"><i class="l"></i><i class="m"></i><i class="r"></i></div>
       <div class="gest" id="hintH"><i></i><b></b></div>
       <div class="gest" id="hintV"><i></i><b></b></div>
-      <div id="grabHand"><span></span><b></b></div>
+      <div id="grabRing"></div>
+      <div id="grabTxt">مسكتك</div>
       <div id="grabFlash"></div>
       <div class="hint" id="hint"></div>
     </div>
@@ -2165,14 +2173,21 @@ function w2s(x,y,z){
 }
 // one hand on the edge and one flash along it: 250 ms, then gone. A teleport with no mark on it
 // reads as a bug, which is worse than the fall it saved.
-function grabShow(x,y,z){
-  // the chase camera puts the edge the player fell past just under his feet: project the real
-  // point when the matrix agrees, and fall back to that spot when it does not
-  var p=w2s(x,y,z);
-  if(!p)return;                       // no guessed screen position: an unprojected hand is a lie
-  var h=document.getElementById('grabHand'),f=document.getElementById('grabFlash');
-  if(h){h.style.left=p[0]+'px';h.style.top=p[1]+'px';h.className='';void h.offsetWidth;h.className='on';}
-  if(f){f.style.left=(p[0]-70)+'px';f.style.top=p[1]+'px';f.style.width='140px';f.className='';void f.offsetWidth;f.className='on';}
+function grabShow(px,py,pz,ex,ey,ez){
+  // anchored to the runner: he is the one point the chase camera always keeps in frame, and the
+  // place the eye is already looking. If the projection refuses, nothing is drawn - a guessed
+  // screen position would be a lie about where the save happened.
+  var p=w2s(px,py,pz);
+  if(p){
+    var r=document.getElementById('grabRing'),t=document.getElementById('grabTxt');
+    if(r){r.style.left=p[0]+'px';r.style.top=p[1]+'px';r.className='';void r.offsetWidth;r.className='on';}
+    if(t){t.style.left=p[0]+'px';t.style.top=(p[1]-54)+'px';t.className='';void t.offsetWidth;t.className='on';}
+  }
+  var e=w2s(ex,ey,ez);
+  if(e){
+    var f=document.getElementById('grabFlash');
+    if(f){f.style.left=(e[0]-70)+'px';f.style.top=e[1]+'px';f.style.width='140px';f.className='';void f.offsetWidth;f.className='on';}
+  }
 }
 function syncLanes(){
   var L=document.querySelectorAll('#lanes i');
@@ -2222,7 +2237,7 @@ function updatePlayer(dt){
           P.z=nx.z0-0.30;P.y=nx.y;P.vy=0;P.grounded=true;P.jumps=0;P.ledgeUsed=(P.ledgeUsed||0)+1;
           P.lastY=P.y;CAM.goodY=P.y+6.2;CAM.goodZ=P.z+10.4;CAM.goodX=CAM.x;CAM.goodTY=P.y+3.0;CAM.goodTZ=P.z-16.0;
           hint('مسكت الحرف — اسحب لفوق أطول المرة الجاية',2200);
-          grabShow(P.x,nx.y+0.06,nx.z0);
+          grabShow(P.x,P.y+1.0,P.z, P.x,nx.y+0.06,nx.z0);
           sLand();dust(P.x,P.y,P.z,6);
           return;
         }
@@ -3239,6 +3254,26 @@ function resumeGame(){
    on a machine that is actually fast. If that control cannot make it step down, the switch is decoration. */
 var QS={level:0,list:[],lastStep:0,forced:/[?&]slow=1/.test(location.search),steps:0,lastMed:0};
 window.__QS=QS;
+
+/* Every control the game puts on screen, published for qa/safearea.js. The gate measures exactly
+   this list and fails when it finds a visible button that is not in it, so a control added later
+   cannot pass unmeasured; and the gate itself exits 2 when this registry is missing rather than
+   reporting a clean page it never looked at. */
+window.__CTRLS=[
+  {name:'btnJump',sel:'#btnJump'},
+  {name:'btnSlide',sel:'#btnSlide'},
+  {name:'lane-cell',sel:'#lanes i'},
+  {name:'btnPlay',sel:'#btnPlay'},
+  {name:'btnShop',sel:'#btnShop'},
+  {name:'btnSound',sel:'#btnSound'},
+  {name:'btnBack',sel:'#btnBack'},
+  {name:'btnResume',sel:'#btnResume'},
+  {name:'btnRevive',sel:'#btnRevive'},
+  {name:'btnAgain',sel:'#btnAgain'},
+  {name:'btnShop2',sel:'#btnShop2'},
+  {name:'btnMenu',sel:'#btnMenu'},
+  {name:'shop-buy',sel:'#shopList button'}
+];
 function qsThreshold(){if(window.__QTH)return window.__QTH;var m=/[?&]qth=([0-9]+)/.exec(location.search);if(m)return parseInt(m[1],10);return QS.forced?12:45;}
 function qsApply(){
   // 0 full at 0.78 · 1 scale down · 2 lite (no normal map) · 3 both
@@ -4403,6 +4438,6 @@ function propTick(){
 }
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:auto;cursor:pointer;z-index:50" data-stamp="55070a8e 229891">r322 · 10:39 · 55070a8e</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="0dabb0ff 231639">r323 · 10:52 · 0dabb0ff</div>
 </body>
 </html>
