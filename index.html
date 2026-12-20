@@ -526,7 +526,9 @@ function cyl(cx,cy,cz,r,h,seg,col,l,topCol){
   for(var i=0;i<seg;i++){
     var a0=i/seg*Math.PI*2,a1=(i+1)/seg*Math.PI*2;
     var x0=cx+Math.cos(a0)*r,z0=cz+Math.sin(a0)*r,x1=cx+Math.cos(a1)*r,z1=cz+Math.sin(a1)*r;
-    quad([x0,y0,z0],[x1,y0,z1],[x1,y1,z1],[x0,y1,z0],col,l||1);
+    // one face, wound outward. The inward copy was the same four corners again: two exactly
+    // coincident faces are a depth tie, and a depth tie is a surface that flips its shading as the
+    // camera moves. A drum shows its outside; that is the one kept here.
     quad([x0,y1,z0],[x1,y1,z1],[x1,y0,z1],[x0,y0,z0],col,(l||1)*0.92);
     FLAT=1;
     ensureCap(vn+12,false);
@@ -2401,7 +2403,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0,LASTFRAME_T=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r314 · 03:05';
+var BUILD='r315 · 03:12';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -4032,6 +4034,6 @@ function propTick(){
 }
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:auto;cursor:pointer;z-index:50" data-stamp="a1f06b09 205506">r314 · 03:05 · a1f06b09</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:auto;cursor:pointer;z-index:50" data-stamp="b825b72f 205902">r315 · 03:12 · b825b72f</div>
 </body>
 </html>
