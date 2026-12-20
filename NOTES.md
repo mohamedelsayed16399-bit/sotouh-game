@@ -264,12 +264,16 @@ What changed:
   row would otherwise lay the strip out right-to-left, putting "move left" under the right arrow.
 - **The first roof is 58 m** (5 s of runway instead of 2.2 s), and the edge explains itself
   ("اسحب لفوق تنط الفراغ") every time it comes up until the player has actually jumped once.
-- **The first 200 m are a classroom:** flat roofs, gaps capped at 30% of the jump range, and no
+- **The first 200 m are a classroom:** flat roofs, gaps capped at 20% of the jump range, and no
   obstacles until 200 m. The first obstacle is always a single lane, with the lane hint 34 m out.
-- **One ledge grab per run:** a jump that comes up short is caught on the far edge once, then never
-  again. Measured: the "jumps as soon as the edge is visible" player went from 92-170 m to
-  177-196 m. A player who jumps when the edge looks 2-6 m away reaches 407-889 m (394-845 before).
+- **Ledge grabs: three inside the classroom, one for the rest of the run.** A jump that comes up
+  short is caught on the far edge instead of ending the run. Measured on the player who jumps as
+  soon as the edge is visible: 92-170 m on r318, 171-192 m with the short gaps alone, 189-218 m
+  with two grabs (3 of 5 runs past 200), 207-224 m with three (all 5 past 200). A player who lands
+  their jumps never triggers one. No physics were changed for this: the 15% longer classroom jump
+  was considered and rejected because it gives the game different rules for its first 20 seconds.
 
-Open: the gross-early-jumper still dies just under 200 m, because the one grab is spent at the
-first gap and the next one kills them. A second grab, or a longer jump inside the classroom, would
-close it — neither is in yet, and both change how the game feels for a good player.
+Open: **no input at all now reaches 232-339 m** on some seeds and ~230 on others. The variance is
+not the classroom: past 200 m a roof can sit lower than the one before it, and a player who walks
+off the edge falls onto the lower roof and keeps running. It looks like a lucky run rather than a
+death, and it is not fixed here.
