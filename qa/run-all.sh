@@ -15,6 +15,7 @@ run() {
 run legible360 qa/legible360.js
 run safearea   qa/safearea.js
 run buildid    qa/buildid.js
+run fixedstep  qa/fixedstep.js
 run teachonce  qa/teachonce.js
 printf '\n===== run-all: %s =====\n' "$([ $fail -eq 0 ] && echo GREEN || echo RED)"
 exit $fail
