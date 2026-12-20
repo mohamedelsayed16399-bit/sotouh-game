@@ -145,6 +145,11 @@ h1{font-size:44px;font-weight:900;color:#ffe9a8;letter-spacing:2px;
 .btn:active{transform:translateY(3px);box-shadow:0 3px 0 #a35d10}
 #btnRevive{color:#20120a;text-shadow:none}
 .btn:disabled{opacity:.55;filter:saturate(.45);box-shadow:0 3px 0 rgba(0,0,0,.4);pointer-events:none}
+/* A control drawn smaller than 44x44 still has to be tappable at 44x44: the painted button keeps
+   its size and an invisible ::after carries the rest of the touch target. The values are set in px
+   by fitTouchTargets() from the element's own measured box, so nothing here guesses a size. */
+.tapfix{position:relative}
+.tapfix:after{content:"";position:absolute;left:var(--hx,0px);right:var(--hx,0px);top:var(--hy,0px);bottom:var(--hy,0px)}
 .btn.ghost{background:linear-gradient(180deg,rgba(26,18,48,.82),rgba(18,12,34,.72));border:1px solid rgba(255,255,255,.16);
   color:#f2ecff;box-shadow:0 4px 0 rgba(0,0,0,.35);font-size:15px;padding:11px 24px}
 .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
@@ -178,6 +183,7 @@ h1{font-size:44px;font-weight:900;color:#ffe9a8;letter-spacing:2px;
 </style>
 </head>
 <body>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="cb41a08c 233863">r324 · 10:59 · cb41a08c</div>
 <div id="wrap">
   <canvas id="cv"></canvas>
   <div class="ui">
@@ -2189,6 +2195,27 @@ function grabShow(px,py,pz,ex,ey,ez){
     if(f){f.style.left=(e[0]-70)+'px';f.style.top=e[1]+'px';f.style.width='140px';f.className='';void f.offsetWidth;f.className='on';}
   }
 }
+/* Apple asks for 44, Material for 48. Nothing the game draws is allowed to be a smaller target
+   than that, so every registered control that measures under 44 in either direction gets an
+   invisible ::after that carries the difference. The painted size does not change. */
+function fitTouchTargets(){
+  var MIN=44, reg=window.__CTRLS||[];
+  for(var i=0;i<reg.length;i++){
+    var els=document.querySelectorAll(reg[i].sel);
+    for(var k=0;k<els.length;k++){
+      var e=els[k], b=e.getBoundingClientRect();
+      if(!b.width||!b.height)continue;
+      var dx=Math.max(0,(MIN-b.width)/2), dy=Math.max(0,(MIN-b.height)/2);
+      // a control that needs any expansion gets a visible-to-the-gate one: 6 px a side is still
+      // inside the gaps between rows, and it makes the extra area checkable by a real tap point
+      if(dx>0)dx=Math.max(dx,6); if(dy>0)dy=Math.max(dy,6);
+      e.classList.add('tapfix');
+      e.style.setProperty('--hx',(-dx).toFixed(1)+'px');
+      e.style.setProperty('--hy',(-dy).toFixed(1)+'px');
+    }
+  }
+}
+
 function syncLanes(){
   var L=document.querySelectorAll('#lanes i');
   for(var i=0;i<L.length;i++){
@@ -2875,6 +2902,7 @@ function renderShop(){
     div.appendChild(btn);box2.appendChild(div);
   }
   syncHUD();
+  fitTouchTargets();          // the buy buttons are built here, so their hit areas are fitted here
 }
 
 /* ---------- state ---------- */
@@ -3274,6 +3302,7 @@ window.__CTRLS=[
   {name:'btnMenu',sel:'#btnMenu'},
   {name:'shop-buy',sel:'#shopList button'}
 ];
+try{fitTouchTargets();}catch(e){}
 function qsThreshold(){if(window.__QTH)return window.__QTH;var m=/[?&]qth=([0-9]+)/.exec(location.search);if(m)return parseInt(m[1],10);return QS.forced?12:45;}
 function qsApply(){
   // 0 full at 0.78 · 1 scale down · 2 lite (no normal map) · 3 both
@@ -3797,11 +3826,21 @@ else boot();
 var THREE_ON=!/[?&]two=1/.test(location.search);
 var T3={ready:false,ren:null,scene:null,cam:null,smesh:null,dmesh:null,light:null,fog:null,tried:false};
 
+/* One build id for the page and for everything it pulls in. GitHub Pages serves every file with
+   cache-control max-age=600 and the library URLs carried no version, so a player could take the new
+   index.html together with a ten-minute-old loader: the game runs and misbehaves and says nothing.
+   The id is read from the stamp the page already shows, so there is one source of truth for it. */
+function BUILD_ID(){
+  var b=document.getElementById('build');
+  var t=b?(b.getAttribute('data-stamp')||'').trim().split(/\s+/)[0]:'';
+  return t||'0';
+}
+
 function threeLoad(){
   if(!THREE_ON||T3.tried)return;
   T3.tried=true;
   var s=document.createElement('script');
-  s.src='lib/three.min.js';
+  s.src='lib/three.min.js?v='+BUILD_ID();
   s.onload=function(){try{threeInit();}catch(e){console.warn('three init failed',e);}};
   s.onerror=function(){console.warn('three.min.js did not load: falling back to the 2D path');THREE_ON=false;};
   document.head.appendChild(s);
@@ -3865,7 +3904,7 @@ function threeInit(){
   try{propLoad();}catch(e){}
   // the rigged character rides on the same local repo: loader, then model
   var s2=document.createElement('script');
-  s2.src='lib/GLTFLoader.js';
+  s2.src='lib/GLTFLoader.js?v='+BUILD_ID();
   s2.onload=function(){try{charLoad();}catch(e){console.warn('charLoad',e);}};
   s2.onerror=function(){console.warn('GLTFLoader.js did not load');};
   document.head.appendChild(s2);
@@ -3989,7 +4028,7 @@ function charLoad(){
     CHAR_STATE='fallback';window.__CHARSTATE='fallback';
     charMarkFallback(CHAR_ERR);
   }
-  L.load('models/citizen.glb',function(g){man=g;clips=g;done();},undefined,fail);
+  L.load('models/citizen.glb?v='+BUILD_ID(),function(g){man=g;clips=g;done();},undefined,fail);
 }
 
 // rename a clip's tracks onto the target skeleton; tracks whose bone does not exist are dropped
@@ -4272,7 +4311,7 @@ function propLoad(){
   PROP.ready=false;
   var L=new THREE.GLTFLoader(),left=PROP.names.length;
   PROP.names.forEach(function(nm,idx){
-    L.load('models/props/'+nm+'.glb',function(g){
+    L.load('models/props/'+nm+'.glb?v='+BUILD_ID(),function(g){
       var root=g.scene, meshes=[];
       // Some of these CC0 models ship a flat quad under the object — a base plate or a baked AO decal.
       // Under the bin it is a 20-vertex plane at the model's own bottom edge, and in the game it read as
@@ -4438,6 +4477,5 @@ function propTick(){
 }
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="0dabb0ff 231639">r323 · 10:52 · 0dabb0ff</div>
 </body>
 </html>
