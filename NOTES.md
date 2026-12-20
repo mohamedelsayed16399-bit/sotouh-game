@@ -277,3 +277,20 @@ Open: **no input at all now reaches 232-339 m** on some seeds and ~230 on others
 not the classroom: past 200 m a roof can sit lower than the one before it, and a player who walks
 off the edge falls onto the lower roof and keeps running. It looks like a lucky run rather than a
 death, and it is not fixed here.
+
+---
+
+# NOTES — the character rig, and the error that was not one (r322)
+
+The rigged runner (models/*.glb, 537 KB, 1,854 triangles, 31 bones, 12 animations) **does draw**.
+Screenshots from the live build show him standing on the roofs at golden hour with the teal kit.
+What changes between captures is *when* the GLB has finished loading: before `CHAR.ready` the game
+draws the box man instead. So a capture taken too early looks like "the rig does not render".
+
+**The 1282 was never a rig problem.** It does not appear over http at all. The only GL error seen
+here is `texImage2D` at the atlas loader, and only on `file://`, where the image taints the canvas.
+The earlier diagnosis ("the geometry inside the file") was reading a file-protocol artefact as a
+model defect. Close that item.
+
+The ledge-grab overlay uses `window.__MVP`, exported from `render()` after `mul4(mvp,proj,view)`,
+so the hand is placed with the same matrix that drew the frame. No guessed screen position.
