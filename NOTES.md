@@ -322,3 +322,22 @@ the gate to catch it, which is how the gate itself is checked.
 Current result: 42 placements across 7 screens, all inside the rule. Smallest inset is 32 px
 (`btnJump` left, `btnSlide` right). Warning, not a failure: 16 placements are under 44x44 - the
 menu ghost buttons are 42 px tall and the shop buy buttons are 31 px tall.
+
+---
+
+# NOTES — the first second: the rig, not the box (r325)
+
+A player who opens the game on a moving cardboard box does not open it again. The box was never a
+loading bug: `render()` drew the stand-in whenever `CHAR.ready` was false, and a play tap only waited
+for the world (`READY`), never for the 537 KB model.
+
+Now a play tap waits for the rig too, and the button says «لحظة…» while it does. Measured on ten
+clean opens with the cache disabled: **0 of 10 runs showed the stand-in**. When the rig was not ready
+at the moment of the tap (5 of 10), the run started **103-116 ms** later; when it was ready (5 of 10),
+**3-6 ms**.
+
+Two seconds is the deadline. If the model is still missing then, something is wrong (a bad response,
+a blocked request), and the run starts with the stand-in drawn as **one flat dark silhouette** with
+no outline pass, which reads as the runner's own shadow instead of a coloured box with a face.
+Verified by blocking `models/citizen.glb` outright: the run starts at 2.09-2.12 s and the silhouette
+draws. That path is the emergency, not the normal one.
