@@ -183,7 +183,7 @@ h1{font-size:44px;font-weight:900;color:#ffe9a8;letter-spacing:2px;
 </style>
 </head>
 <body>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="4c04ea6d 235758">r325 · 14:10 · 4c04ea6d</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="e201d9be 237278">r326 · 15:46 · e201d9be</div>
 <div id="wrap">
   <canvas id="cv"></canvas>
   <div class="ui">
@@ -3344,22 +3344,49 @@ function qsTick(raw){
   if(performance.now()-QS.lastStep<3000)return;
   if(med>qsThreshold())qsApply();
 }
-function startLoop(){if(loopRunning)return;loopRunning=true;lastT=0;requestAnimationFrame(loop);}
+var STEP=1/60, MAX_STEPS=4, acc=0, FRAME_STEPS=0;
+window.__ADVANCE=function(ms){return advance(ms/1000);};   // test hook: the same accumulator, driven
+window.__ACC=function(){return acc;};
+function startLoop(){if(loopRunning)return;loopRunning=true;lastT=0;acc=0;requestAnimationFrame(loop);}
 function loop(ts){
   if(!lastT)lastT=ts;
   var raw=(ts-lastT)/1000;lastT=ts;          // real frame time, before any clamping
-  var dt=raw;
-  if(dt>0.05)dt=0.05;
-  if(dt<=0)dt=0.016;
+  if(raw<0)raw=0;
   if(PAUSED){render();requestAnimationFrame(loop);return;}   // paused: no clock, no physics
-  GAME_T+=dt;                                  // the clock the renderer reads (never performance.now)
-  // fps counts REAL frame time: a clamped dt can never report slower than 20fps
+  // fps counts REAL frame time: the fixed step below can never report slower than the device is
   FPS.n++;FPS.t+=raw;FPS.sum+=raw;if(raw<FPS.min&&FPS.n>10)FPS.min=raw;
   perfTick(raw);
   qsTick(raw);
   if(STATE==='menu'){                        // the menu is static: one frame, then park
     render();loopRunning=false;return;
   }
+  /* A fixed step, not a clamped one. Clamping the frame time and feeding it to the clock meant a slow
+     device ran the game in slow motion: measured at 6x CPU throttle, game time over real time was
+     0.03-0.07, so a run took fourteen times longer than it looked. Now real time goes into an
+     accumulator and the simulation always advances in 1/60 s steps, so the game keeps real time and
+     no step is ever long enough to walk through a thin roof between two frames. Four steps is the
+     ceiling: past that the backlog is dropped on purpose rather than replayed, because replaying a
+     second of physics in one frame is how a player teleports through a wall. */
+  advance(raw);
+  if(STATE==='play')syncHUD();
+  render();
+  requestAnimationFrame(loop);
+}
+
+/* the accumulator, in one place so qa/fixedstep.js can drive the same code with a synthetic clock */
+function advance(raw){
+  acc+=raw;
+  if(acc>0.25)acc=0.25;                      // a backgrounded tab must not replay the missing minute
+  var steps=0;
+  while(acc>=STEP&&steps<MAX_STEPS){step(STEP);acc-=STEP;steps++;}
+  if(steps===MAX_STEPS)acc=0;                // the ceiling drops the backlog on purpose
+  FRAME_STEPS=steps;
+  return steps;
+}
+
+/* everything that used to run once per frame with a clamped dt now runs in fixed steps */
+function step(dt){
+  GAME_T+=dt;                                // the clock the renderer reads (never performance.now)
   if(STATE==='play'){
     if(!window.__FREEZE){
       if(window.__AUTO)aiStep(dt);
@@ -3367,7 +3394,6 @@ function loop(ts){
       updateParts(dt);
       updateCamera(dt);
       P.phase+=dt*(P.grounded?11.5:5);
-      syncHUD();
       if(moneyFlashT>0)moneyFlashT-=dt;
       if(comboT>0){comboT-=dt;if(comboT<=0)el('combo').classList.remove('on');}
       if(recT>0){recT-=dt;if(recT<=0)el('rec').classList.remove('on');}
@@ -3381,8 +3407,6 @@ function loop(ts){
     updateCamera(dt);
     if(STATE==='dead')updateParts(dt);
   }
-  render();
-  requestAnimationFrame(loop);
 }
 
 /* ---------- first-time teaching ----------
@@ -4000,10 +4024,9 @@ function threeRender(ex,ey,ez,tx,ty,tz){
   // the sky pass leaves DEPTH_TEST off and BLEND on: force the state Three expects
   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.depthMask(true);
   gl.disable(gl.BLEND);gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);
-  var now=performance.now();
-  var dt=CHAR.last?Math.min(0.05,(now-CHAR.last)/1000):0.016;
-  CHAR.last=now;
-  charTick(dt);
+  // the rig animates on simulated time too: if the step ceiling drops a backlog, the animation slows
+  // with the physics instead of running ahead of it
+  charTick(FRAME_STEPS?FRAME_STEPS*STEP:STEP);
   try{propTick();}catch(e){}
   R.render(T3.scene,cam);          // own context: no inherited state, no clearing the game's buffer
   return true;
