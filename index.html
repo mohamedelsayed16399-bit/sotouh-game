@@ -183,7 +183,7 @@ h1{font-size:44px;font-weight:900;color:#ffe9a8;letter-spacing:2px;
 </style>
 </head>
 <body>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="cb41a08c 233863">r324 · 10:59 · cb41a08c</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="4c04ea6d 235758">r325 · 14:10 · 4c04ea6d</div>
 <div id="wrap">
   <canvas id="cv"></canvas>
   <div class="ui">
@@ -2428,6 +2428,16 @@ var CAP=[222,218,210],SKIN=[232,186,148],SKIN2=[206,158,120],HOOD=[236,122,38],H
 function shadeC(c,k){return [Math.min(255,Math.round(c[0]*k)),Math.min(255,Math.round(c[1]*k)),Math.min(255,Math.round(c[2]*k))];}
 var OUTLINE=0;
 function drawPlayer(){
+  if(RIG_GAVE_UP&&!CHAR.ready){
+    // The model missed its deadline. The same body, drawn in one flat dark tone with no outline pass:
+    // at the size the runner appears on a phone that reads as his own shadow, and the coloured box man
+    // with a face is the thing this path exists to stop showing.
+    var _c=[CAP,SKIN,SKIN2,HOOD,HOOD2,JEANS,SHOE,HAIR,CAPC], D=[24,20,32];
+    CAP=SKIN=SKIN2=HOOD=HOOD2=JEANS=SHOE=HAIR=CAPC=D;
+    OUTLINE=0;drawBody();
+    CAP=_c[0];SKIN=_c[1];SKIN2=_c[2];HOOD=_c[3];HOOD2=_c[4];JEANS=_c[5];SHOE=_c[6];HAIR=_c[7];CAPC=_c[8];
+    return;
+  }
   OUTLINE=1;drawBody();OUTLINE=0;drawBody();   // one outline pass behind the colour pass: no seams between limbs
 }
 function drawBody(){
@@ -3119,8 +3129,9 @@ function bindInput(){
   });
   // menus
   el('btnPlay').onclick=function(){
-    // a tap that lands while the shaders are still compiling is kept, not dropped
-    if(!READY){WANT_PLAY=true;el('btnPlay').textContent='لحظة…';return;}
+    // a tap that lands while the shaders are still compiling is kept, not dropped - and the same now
+    // goes for the character model, so a run never opens on the stand-in
+    if(!READY||(!CHAR.ready&&!RIG_GAVE_UP)){WANT_PLAY=true;el('btnPlay').textContent='لحظة…';armRigWait();return;}
     startGame();try{sClick();}catch(e){}};
   el('btnAgain').onclick=function(){startGame();try{sClick();}catch(e){}};
   el('btnRevive').onclick=function(){tryRevive();};
@@ -3197,7 +3208,10 @@ function render(){
     drawBatch(vbuf3,vn3,g3buf,mvp,camPos,th,false,true,true);   // blended statics: shadows, rings, kerb
     resetDyn();
     drawShadow();
-    if(!CHAR.ready)drawPlayer();     // the box man only stands in until the rig is loaded
+    if(!CHAR.ready){                 // the stand-in only draws before the rig is up, and a play tap
+      if(STATE==='play')window.__BOXF=(window.__BOXF||0)+1;   // waits for it, so this counts the
+      drawPlayer();                                          // failure rather than the normal path
+    }
     drawCoins(GAME_T);
     drawParts();
     drawBatch(vbuf2,vn2,g2buf,mvp,camPos,th,false,true,false);
@@ -3707,6 +3721,12 @@ window.__TEST={
 // menu the moment that script ends. Phase 2 compiles the shaders and builds the first world after
 // that paint: on a slow phone those are ~1.1s of work that used to sit in front of a blank screen.
 var READY=false,WANT_PLAY=false;
+/* The first second used to show the box stand-in whenever the rig had not finished loading, and a
+   player who opens the game on a moving cardboard box does not open it again. A play tap now waits
+   for the rig (537 KB, same repo). Two seconds is well past what that file needs, so if it is still
+   missing something is wrong and the run starts with a silhouette instead: that reads as the
+   runner's own shadow, not as a broken character. */
+var RIG_GAVE_UP=false,RIG_WAIT_T=0,RIG_WAIT_MS=2000;
 function noWebGL(){
   document.getElementById('wrap').innerHTML=
     '<div style="color:#fff;padding:40px;font-size:16px;line-height:2">المتصفح مش بيدعم WebGL، جرّب تحديث كروم.</div>';
@@ -3801,12 +3821,29 @@ function ready(){
     setTimeout(finishBoot,0);
   },0);
 }
+function armRigWait(){
+  if(RIG_WAIT_T||CHAR.ready||RIG_GAVE_UP)return;
+  RIG_WAIT_T=setTimeout(function(){
+    RIG_WAIT_T=0;
+    if(CHAR.ready)return;
+    RIG_GAVE_UP=true;window.__RIGGAVEUP=true;
+    tryStartPending();
+  },RIG_WAIT_MS);
+}
+function tryStartPending(){
+  if(!WANT_PLAY||!READY)return;
+  if(!CHAR.ready&&!RIG_GAVE_UP)return;
+  WANT_PLAY=false;
+  try{el('btnPlay').textContent='ابدأ الجري';}catch(e){}
+  startGame();
+}
+
 function finishBoot(){
   syncHUD();
   showScreen('menu');
   startLoop();
   READY=true;window.__READY=true;window.__READYAT=Math.round(performance.now());
-  if(WANT_PLAY){WANT_PLAY=false;el('btnPlay').textContent='ابدأ الجري';startGame();}
+  tryStartPending();
   var q=location.search;
   if(q.indexOf('auto=1')>=0){
     window.__AUTO=true;setSeedFromClock();startGame();
@@ -4209,6 +4246,7 @@ function charAttach(g,clipSrc){
   }
   CHAR.ready=true;
   charPlay('Idle',0);
+  tryStartPending();          // a play tap that was waiting on the rig starts on this frame
 }
 
 function charPlay(name,fade){
