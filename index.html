@@ -858,15 +858,15 @@ var THEMES=[ {name:'مغرب',
   prop:[[204,84,66],[54,110,182],[62,152,96]],
   propW:[0.2,0.16,0.34,0.3],gapMul:1.02,dens:1.12,accent:[[204,84,66],[54,110,182],[62,152,96],[232,186,60]]},
  {name:'فجر',
-  skyTop:[74,102,168],skyHor:[255,206,178],sunCol:[255,182,100],sunX:0.24,sunY:0.74,sunSize:0.034,stars:0,
-  fogCol:[230,208,198],fogS:100,fogE:250,
+  skyTop:[42,64,130],skyHor:[255,188,152],sunCol:[255,178,96],sunX:0.24,sunY:0.66,sunSize:0.034,stars:0,
+  fogCol:[214,184,170],fogS:130,fogE:330,
   floor:[[152,148,144],[170,164,158],[136,132,126]],
   wall:[[228,210,178],[216,192,112],[176,92,66],[96,166,162],[232,230,224],[156,100,78],[200,176,144]],
   prop:[[206,74,62],[48,112,190],[58,158,92]],
   propW:[0.24,0.14,0.46,0.16],gapMul:0.95,dens:0.95,accent:[[206,74,62],[48,112,190],[58,158,92],[230,186,52]]},
  {name:'عجقة',
-  skyTop:[122,88,74],skyHor:[246,196,140],sunCol:[255,152,72],sunX:0.66,sunY:0.72,sunSize:0.042,stars:0,
-  fogCol:[224,186,152],fogS:88,fogE:215,
+  skyTop:[88,62,58],skyHor:[250,180,120],sunCol:[255,150,70],sunX:0.66,sunY:0.64,sunSize:0.038,stars:0,
+  fogCol:[210,170,134],fogS:120,fogE:300,
   floor:[[146,141,134],[164,158,150],[132,124,110]],
   wall:[[214,190,152],[200,176,100],[170,88,60],[88,156,152],[220,216,208],[148,94,72],[192,166,132]],
   prop:[[212,80,64],[52,118,196],[62,164,96]],
@@ -1235,6 +1235,51 @@ function drawPlatform(p,th){
       }
       if(Math.abs(mx-x0)<0.5||Math.abs(mx-x1)<0.5)tone*=0.95;     // dust gathers at the parapet foot
       plate(ax,bx,az,bz,p.y,shade(conc,tone),1.0);
+    }
+  }
+  // ---- the marks a used roof carries ----
+  // Everything here is tone and a handful of thin quads on the slab: no new geometry worth counting,
+  // and nothing that repeats at a unit scale. A roof that is one flat value is the largest surface in
+  // the frame reading as a blank.
+  var rsh=h32(p.bi*1367);
+  var gcol=shade(conc,0.86), dcol=shade(conc,0.52);
+  // gravel and dust gather in a band along the parapet foot, wider on the windward side
+  plate(x0,x0+0.55,p.z1,p.z0,p.y+0.004,shade(conc,0.93),1.0);
+  plate(x1-0.42,x1,p.z1,p.z0,p.y+0.004,shade(conc,0.95),1.0);
+  // a tar seam: two runs, kinked, never straight across the roof
+  for(var ts=0;ts<2;ts++){
+    var tz0=p.z1+2.0+((h32(p.bi*97+ts*31)%1000)/1000)*(p.len-4.0);
+    var tx0=x0+0.8+((h32(p.bi*101+ts*37)%1000)/1000)*((x1-x0)-1.6);
+    var tdir=((h32(p.bi*103+ts)%2)?1:-1);
+    for(var tk=0;tk<3;tk++){
+      var tkz=tz0+tk*0.85, tkx=tx0+tdir*(tk%2?0.14:-0.10);
+      plate(tkx-0.055,tkx+0.055,tkz-0.45,tkz+0.45,p.y+0.006,dcol,1.0);
+    }
+  }
+  // a painted line, worn: it stops where the roof was repaired
+  if(p.halfW>=3.4){
+    var plx=(rsh&1)?x0+1.35:x1-1.35;
+    var plz0=p.z1+1.5, plz1=p.z0-1.5;
+    for(var pseg=0;pseg<4;pseg++){
+      var a0=plz0+(plz1-plz0)*(pseg/4), a1=plz0+(plz1-plz0)*((pseg+0.72)/4);
+      if(pseg===2)continue;                                  // the worn gap
+      plate(plx-0.07,plx+0.07,a0,a1,p.y+0.005,[214,208,186],1.0);
+    }
+  }
+  // a drain: a dark square with a rim, at the low corner
+  var drx=(rsh&2)?x1-1.0:x0+1.0, drz=p.z1+0.9;
+  plate(drx-0.34,drx+0.34,drz-0.34,drz+0.34,p.y+0.008,shade(conc,0.60),1.0);
+  plate(drx-0.24,drx+0.24,drz-0.24,drz+0.24,p.y+0.010,shade(conc,0.40),1.0);
+  // cracks: two, thin, kinked, radiating from the drain
+  for(var ck2=0;ck2<2;ck2++){
+    var cang=((h32(p.bi*211+ck2*17)%100)/100)*1.4-0.7+(ck2?2.2:0.4);
+    var cxp=drx,czp=drz;
+    for(var ck3=1;ck3<=4;ck3++){
+      var seg=0.45+((h32(p.bi*223+ck2*7+ck3)%100)/100)*0.35;
+      var nx2=cxp+Math.cos(cang)*seg, nz2=czp+Math.sin(cang)*seg;
+      var mx2=(cxp+nx2)/2, mz2=(czp+nz2)/2;
+      plate(mx2-0.035,mx2+0.035,Math.min(czp,nz2),Math.max(czp,nz2),p.y+0.007,dcol,1.0);
+      cxp=nx2;czp=nz2;cang+=(h32(p.bi*229+ck3)%100)/100*0.5-0.25;
     }
   }
   // A kerbed service strip down one side and, on some roofs, a sunken light-well. Both were lost when
@@ -4211,6 +4256,6 @@ function propTick(){
 }
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:auto;cursor:pointer;z-index:50" data-stamp="57211f9e 0945">r317 · 09:45 · 57211f9e</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:auto;cursor:pointer;z-index:50" data-stamp="b05a484f 0949">r318 · 09:49 · b05a484f</div>
 </body>
 </html>

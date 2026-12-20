@@ -209,3 +209,40 @@ read as a knee pad. All three bands are `smoothstep` pairs now, 4% of body heigh
 
 Cost: none. The kit is a shader, the arms are bone rotations: 4 draw calls, ~51.5 k triangles, same
 as r316.
+
+
+# r318 · the roof surface, and the six moods
+
+## The roof surface
+
+The runnable roof is 6.4-8.4 m wide and the band the player uses is 4.7 m of it, so the slab is the
+largest surface in the frame and it was one flat value. What went on it is tone and thin quads, not
+geometry:
+
+- a painted line down one side with a worn gap where the roof was repaired
+- two tar seams, three segments each, kinked rather than straight across
+- a drain at the low corner, and two cracks running off it in kinked 0.45-0.8 m segments
+- gravel and dust banded along the parapet foot, 0.55 m on one side and 0.42 m on the other
+
+Ten to twelve extra plates per roof. The slab's own cell grid (0.55 m cells, per-cell grain and 3-4 m
+patch tone) already carried the concrete; these are the marks that say a person uses this roof.
+
+## «الفجر كان الضهر القديم تاني»
+
+The audit of the other five moods found two that still looked like the midday the golden-hour round
+replaced. Neither was a palette problem.
+
+**فجر** had `fogS:100, fogE:250` and a pale lilac sky: every building past 100 m washed to the same
+value as the sky behind it, so the frame had no range from roof to sky. **عجقة** had `fogS:88` and a
+big white sun at `sunY:0.72` — bleached, and with nothing shaded.
+
+Both fixes were the same shape: push the fog out (فجر 100-250 → 130-330, عجقة 88-215 → 120-300),
+deepen the sky top, and drop the sun so it casts instead of sitting overhead (فجر 0.74 → 0.66,
+عجقة 0.72 → 0.64). The palette barely moved.
+
+That is the third time this project has been bitten by the same class of fault: the thing that was
+wrong was not the thing anyone was looking at. The shadow was not a gradient, it was a vertical
+plate. The kit was not a colour, it was a `var` out of scope. The flatness was not the palette, it
+was the fog's near plane.
+
+Cost: 4 draw calls, 53.6 k triangles. Nothing here adds a draw call.
