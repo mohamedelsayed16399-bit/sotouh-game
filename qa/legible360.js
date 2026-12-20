@@ -3,14 +3,14 @@
 // the real phone viewport, with the game actually playing so the HUD is live.
 process.env.CDP_PORT='9998';
 const {spawn}=require('child_process');
-const {connect}=require('./cdp');
+const {connect, chromePath}=require('./cdp');
 function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
 (async()=>{
-  const chrome=spawn('/usr/bin/google-chrome',['--headless=new','--remote-debugging-port=9998','--user-data-dir=/tmp/chr-leg','--no-sandbox','--disable-dev-shm-usage','--enable-unsafe-swiftshader','--use-angle=swiftshader','--use-gl=angle','--window-size=360,800','--hide-scrollbars','--mute-audio','about:blank'],{stdio:['ignore','pipe','pipe']});
+  const chrome=spawn(chromePath(),['--headless=new','--allow-file-access-from-files','--remote-debugging-port=9998','--user-data-dir=/tmp/chr-leg','--no-sandbox','--disable-dev-shm-usage','--enable-unsafe-swiftshader','--use-angle=swiftshader','--use-gl=angle','--window-size=360,800','--hide-scrollbars','--mute-audio','about:blank'],{stdio:['ignore','pipe','pipe']});
   for(let i=0;i<80;i++){try{const r=await fetch('http://127.0.0.1:9998/json/version');if(r.ok)break;}catch(e){}await sleep(250);}
   const c=await connect();
   await c.send('Emulation.setDeviceMetricsOverride',{width:360,height:800,deviceScaleFactor:2,mobile:true});
-  await c.send('Page.navigate',{url:'file:///downloads/sotouh/index.html?cb='+Date.now()});
+  await c.send('Page.navigate',{url:'file://'+require('path').resolve(__dirname,'..','index.html')+'?cb='+Date.now()});
   await sleep(4500);
   // put the game into play so the HUD and the touch controls are both live
   await c.eval("(function(){try{localStorage.clear();}catch(e){}; if(window.__TEST&&__TEST.auto)__TEST.auto(true); var b=document.getElementById('btnPlay'); if(b)b.click(); return 1;})()");

@@ -7,7 +7,7 @@
 // measuring the pass.
 process.env.CDP_PORT='9334';
 const {spawn}=require('child_process');
-const {connect}=require('./cdp');
+const {connect, chromePath}=require('./cdp');
 function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
 const SIG=`(function(){
   var uvMinU=1e9,uvMaxU=-1e9,uvMinV=1e9,uvMaxV=-1e9,nbad=0,zero=0,n=0;
@@ -26,10 +26,10 @@ const SIG=`(function(){
     zeroUv:zero,nbadNormal:nbad,texOn:!!(window.TEX&&TEX.on),lite:!!(window.TEX&&TEX.lite)});
 })()`;
 (async()=>{
-  const chrome=spawn('/usr/bin/google-chrome',['--headless=new','--remote-debugging-port=9334','--user-data-dir=/tmp/chr-mat','--no-sandbox','--disable-dev-shm-usage','--allow-file-access-from-files','--enable-unsafe-swiftshader','--use-angle=swiftshader','--use-gl=angle','--window-size=360,800','--hide-scrollbars','--mute-audio','about:blank'],{stdio:['ignore','pipe','pipe']});
+  const chrome=spawn(chromePath(),['--headless=new','--remote-debugging-port=9334','--user-data-dir=/tmp/chr-mat','--no-sandbox','--disable-dev-shm-usage','--allow-file-access-from-files','--enable-unsafe-swiftshader','--use-angle=swiftshader','--use-gl=angle','--window-size=360,800','--hide-scrollbars','--mute-audio','about:blank'],{stdio:['ignore','pipe','pipe']});
   for(let i=0;i<80;i++){try{const r=await fetch('http://127.0.0.1:9334/json/version');if(r.ok)break;}catch(e){}await sleep(250);}
   const c=await connect();
-  await c.send('Page.navigate',{url:'file:///downloads/sotouh/index.html?cb='+Date.now()});
+  await c.send('Page.navigate',{url:'file://'+require('path').resolve(__dirname,'..','index.html')+'?cb='+Date.now()});
   await sleep(5000);
   await c.eval("(function(){try{localStorage.clear();}catch(e){};window.__TEST.auto(true);var b=document.getElementById('btnPlay');if(b)b.click();return 1;})()");
   await sleep(2500);

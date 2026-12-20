@@ -6,13 +6,13 @@
 // twice on purpose must be caught, or the test is not looking at anything.
 process.env.CDP_PORT='9336';
 const {spawn}=require('child_process');
-const {connect}=require('./cdp');
+const {connect, chromePath}=require('./cdp');
 function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
 (async()=>{
-  const chrome=spawn('/usr/bin/google-chrome',['--headless=new','--remote-debugging-port=9336','--user-data-dir=/tmp/chr-teach','--no-sandbox','--disable-dev-shm-usage','--enable-unsafe-swiftshader','--use-angle=swiftshader','--use-gl=angle','--window-size=360,800','--hide-scrollbars','--mute-audio','about:blank'],{stdio:['ignore','pipe','pipe']});
+  const chrome=spawn(chromePath(),['--headless=new','--allow-file-access-from-files','--remote-debugging-port=9336','--user-data-dir=/tmp/chr-teach','--no-sandbox','--disable-dev-shm-usage','--enable-unsafe-swiftshader','--use-angle=swiftshader','--use-gl=angle','--window-size=360,800','--hide-scrollbars','--mute-audio','about:blank'],{stdio:['ignore','pipe','pipe']});
   for(let i=0;i<80;i++){try{const r=await fetch('http://127.0.0.1:9336/json/version');if(r.ok)break;}catch(e){}await sleep(250);}
   const c=await connect();
-  await c.send('Page.navigate',{url:'file:///downloads/sotouh/index.html?cb='+Date.now()});
+  await c.send('Page.navigate',{url:'file://'+require('path').resolve(__dirname,'..','index.html')+'?cb='+Date.now()});
   await sleep(2500);
   // instrument: every hint() call is recorded with the run it belongs to
   await c.eval(`(function(){
