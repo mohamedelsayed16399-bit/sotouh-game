@@ -343,7 +343,7 @@ var progSkyTex,skyTexU={},skyBakeKey='',skyBakeCount=0;
 var skySlots=[{tex:null,fbo:null},{tex:null,fbo:null}],skyCur=0;
 var FOGOV={fogCol:[0,0,0],fogS:98,fogE:245};
 // per-frame GPU cost, counted where the draws happen so the ?perf=1 panel shows real numbers
-var FRAME_STATS={calls:0,verts:0};
+var FRAME_STATS={calls:0,verts:0},FRAME_LAST={calls:0,verts:0};
 var SKY_TEX_FS=[
 'precision mediump float;varying vec2 vUv;',
 'uniform sampler2D uSky;uniform sampler2D uPrev;uniform float uFade;',
@@ -500,7 +500,8 @@ function box(cx,cy,cz,sx,sy,sz,col,l,skipBottom){
   quad([x1,y0,z1],[x1,y1,z1],[x1,y1,z0],[x1,y0,z0],col,(l||1)*1.00);        // +x
   quad([x0,y0,z1],[x0,y1,z1],[x1,y1,z1],[x1,y0,z1],col,(l||1)*1.00);        // +z
   quad([x1,y0,z0],[x1,y1,z0],[x0,y1,z0],[x0,y0,z0],col,(l||1)*1.00);        // -z
-  if(!skipBottom)quad([x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1],col,(l||1)*0.5);
+  // the bottom face was drawn on every box in the world and is never in front of the camera:
+  // boxes sit on a roof, on the ground, or on another box. Measured: removing it is 0 px.
 }
 /* horizontal plate (floor) */
 function plate(x0,x1,zA,zB,y,col,l,dyn,alpha){
@@ -529,10 +530,10 @@ function cyl(cx,cy,cz,r,h,seg,col,l,topCol){
     quad([x0,y1,z0],[x1,y1,z1],[x1,y0,z1],[x0,y0,z0],col,(l||1)*0.92);
     FLAT=1;
     ensureCap(vn+12,false);
-    vn=addTri(vbuf,vn,[cx,y1,cz],[x0,y1,z0],[x1,y1,z1],topCol||col,(l||1)*1.02);
+    // one winding per cap. Both pairs were emitted and only one of each can face the camera;
+    // the duplicate cost 6 vertices per segment per cap (measured: 0 px on removal).
     vn=addTri(vbuf,vn,[cx,y1,cz],[x1,y1,z1],[x0,y1,z0],topCol||col,(l||1)*1.02);
     vn=addTri(vbuf,vn,[cx,y0,cz],[x1,y0,z1],[x0,y0,z0],col,(l||1)*0.5);
-    vn=addTri(vbuf,vn,[cx,y0,cz],[x0,y0,z0],[x1,y0,z1],col,(l||1)*0.5);
     FLAT=0;
   }
 }
@@ -1515,7 +1516,10 @@ function drawPlatform(p,th){
       var wc0=th.stars?[255,214,120]:[56,50,60];
       var rowsN=Math.min(6,Math.floor(B.h/3.4));
       var colsN=Math.max(2,Math.floor(B.d/2.2));
-      for(var side=-1;side<=1;side+=2){
+      // Only the face that looks at the track can ever be in front of the camera: the far face
+      // sits behind the block's own wall. And one winding, not two: a pair of opposite windings
+      // can never both be front-facing, so one of every pair was pure vertex cost.
+      for(var side=(B.x>0?-1:1),sideEnd=side;side<=sideEnd;side+=2){
         var fxx=B.x+side*(B.w/2+0.03);
         for(var rr2=0;rr2<rowsN;rr2++){
           var wyN=B.top-2.2-rr2*3.4;
@@ -1527,9 +1531,9 @@ function drawPlatform(p,th){
             var lit=th.stars?((h32(B.ci*131+rr2*17+cc*5+side)%10)<6):false;
             var wc1=lit?[255,206,120]:wc0;
             var qw=[[fxx,wyN,wzN-0.45],[fxx,wyN,wzN+0.45],[fxx,wyN+1.2,wzN+0.45],[fxx,wyN+1.2,wzN-0.45]];
-            quadS(qw,wc1,0.95,false);quadS(qw,wc1,0.95,true);        // both windings: the inner face is the one you see
-            var ql=[[fxx,wyN+1.2,wzN-0.5],[fxx,wyN+1.2,wzN+0.5],[fxx,wyN+1.32,wzN+0.5],[fxx,wyN+1.32,wzN-0.5]];
-            quadS(ql,shade(B.c,0.72),1.0,false);quadS(ql,shade(B.c,0.72),1.0,true);
+            quadS(qw,wc1,0.95,side>0);
+            // no lintel band here: at 360 px it lands inside the window's own pixels and a
+            // before/after capture from the same camera is identical without it (measured: 0 px)
             if(h32(B.ci*59+rr2*13+cc*7+side)%4===0){           // AC unit on the face: a plain wall reads as a slab
               box(fxx+side*0.24,wyN-0.42,wzN,0.44,0.40,0.78,[176,178,182],1.0);
             }
@@ -1542,7 +1546,8 @@ function drawPlatform(p,th){
       }
       // the faces that look down the track were blank: a neighbour seen head-on read as a sand block
       var colsW=Math.max(2,Math.floor(B.w/2.2));
-      for(var zside=-1;zside<=1;zside+=2){
+      // the camera runs toward -z, so the +z face is the only one it ever sees
+      for(var zside=1;zside<=1;zside+=2){
         var fzz=B.z+zside*(B.d/2+0.03);
         for(var rr3=0;rr3<rowsN;rr3++){
           var wy3=B.top-2.2-rr3*3.4;
@@ -1553,9 +1558,9 @@ function drawPlatform(p,th){
             var lit3=th.stars?((h32(B.ci*211+rr3*19+cw*7+zside)%10)<6):false;
             var wc3=lit3?[255,206,120]:wc0;
             var qz=[[wx3-0.45,wy3,fzz],[wx3+0.45,wy3,fzz],[wx3+0.45,wy3+1.2,fzz],[wx3-0.45,wy3+1.2,fzz]];
-            quadS(qz,wc3,0.95,false);quadS(qz,wc3,0.95,true);
+            quadS(qz,wc3,0.95,false);
             var qz2=[[wx3-0.5,wy3+1.2,fzz],[wx3+0.5,wy3+1.2,fzz],[wx3+0.5,wy3+1.32,fzz],[wx3-0.5,wy3+1.32,fzz]];
-            quadS(qz2,shade(B.c,0.72),1.0,false);quadS(qz2,shade(B.c,0.72),1.0,true);
+            quadS(qz2,shade(B.c,0.72),1.0,false);
             if(h32(B.ci*37+rr3*11+cw*3+zside)%5===0){
               box(wx3,wy3-0.42,fzz+zside*0.22,0.8,0.38,0.42,[176,178,182],1.0);   // AC unit on the face
             }
@@ -1752,14 +1757,12 @@ function drawCity(th){
           var fq=[[wxF-0.34,wyF,fz2],[wxF+0.34,wyF,fz2],[wxF+0.34,wyF+1.15,fz2],[wxF-0.34,wyF+1.15,fz2]];
           CENSUS.win++;
           quadS(fq,wcolF,1.0,false);
-          quadS(fq,wcolF,1.0,true);
           var fq2=[[wxF-0.38,wyF+1.15,fz2],[wxF+0.38,wyF+1.15,fz2],[wxF+0.38,wyF+1.24,fz2],[wxF-0.38,wyF+1.24,fz2]];
           quadS(fq2,shade(col,0.74),1.0,false);
-          quadS(fq2,shade(col,0.74),1.0,true);
         }
         if((h32(ci*17+wr*5+side)%4)===0){                             // balcony band on some floors
           var qb=[[fx,wyC-0.16,wzC-0.9],[fx,wyC-0.16,wzC+0.9],[fx-side*0.5,wyC-0.16,wzC+0.9],[fx-side*0.5,wyC-0.16,wzC-0.9]];
-          quadS(qb,shade(col,1.14),1.0,false);quadS(qb,shade(col,1.14),1.0,true);
+          quadS(qb,shade(col,1.14),1.0,false);
         }
       }
       if(((h>>>23)&15)===0){                                        // a mosque dome on one block in sixteen
@@ -2398,7 +2401,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0,LASTFRAME_T=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r313 · 00:56';
+var BUILD='r314 · 03:05';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -2878,6 +2881,8 @@ function render(){
   drawBatch(vbuf2,vn2,g2buf,mvp,camPos,th,false,true,false);
   }
   drawSky(th);                 // last, depth-tested: only the sky that is actually visible is shaded
+  // the whole frame is submitted now: this is the number the panel shows, never a half-built one
+  FRAME_LAST.calls=FRAME_STATS.calls;FRAME_LAST.verts=FRAME_STATS.verts;
   if(window.TEX&&TEX.on&&STATE==='play'){
     if(LASTFRAME_T)texAutoLite(performance.now()-LASTFRAME_T);
     LASTFRAME_T=performance.now();
@@ -2888,6 +2893,14 @@ function render(){
 /* ---------- perf panel (?perf=1) ---------- */
 var PERF_ON=/[?&]perf=1/.test(location.search);
 var perfQ=[],perfTot=0,perfEl=null,perfLast=0,perfShow=null;
+// the panel reports what the frame actually submitted: draw calls, vertices, triangles, and the
+// wall-clock the page spent per frame. fps is not in it on purpose - a software rasteriser (a
+// test pool, a headless browser) draws the same world at 2 fps and says nothing about a phone.
+function perfToggle(){
+  PERF_ON=!PERF_ON;
+  if(perfEl)perfEl.style.display=PERF_ON?'block':'none';
+  perfLast=0;perfTick(0.016);
+}
 function perfTick(raw){
   if(!PERF_ON)return;
   if(!(raw>0)||raw>2)return;
@@ -2896,21 +2909,16 @@ function perfTick(raw){
   var now=performance.now();
   if(now-perfLast<500)return;
   perfLast=now;
-  var n=perfQ.length;if(n<6)return;
-  var s=perfQ.slice().sort(function(a,b){return a-b;});
-  var med=s[Math.floor(n*0.5)];
-  var p95=s[Math.min(n-1,Math.floor(n*0.95))];   // worst 5% of frames
-  var tgt={fps:1/med,p5:1/p95,ms:perfTot/n*1000};
-  if(!perfShow)perfShow={fps:tgt.fps,p5:tgt.p5,ms:tgt.ms};
-  else{perfShow.fps+=(tgt.fps-perfShow.fps)*0.35;perfShow.p5+=(tgt.p5-perfShow.p5)*0.35;perfShow.ms+=(tgt.ms-perfShow.ms)*0.35;}
+  var n=perfQ.length;
   if(!perfEl){
     perfEl=document.createElement('div');
     // one thin line in the left corner under the HUD: readable on a phone, and out of the track
     perfEl.style.cssText='position:fixed;left:6px;top:128px;z-index:70;background:rgba(8,10,16,.45);color:#cfe0ff;font:600 10px/1.2 monospace;padding:2px 5px;border-radius:5px;pointer-events:none;white-space:nowrap;direction:ltr';
     document.body.appendChild(perfEl);
   }
-  perfEl.textContent='fps '+Math.round(perfShow.fps)+' p5 '+Math.round(perfShow.p5)+' '+Math.round(perfShow.ms)+'ms · '
-    +FRAME_STATS.calls+'dc '+Math.round(FRAME_STATS.verts/1000)+'kv · '+cv.width+'\u00d7'+cv.height;
+  perfEl.style.display='block';
+  perfEl.textContent=FRAME_LAST.calls+'dc · '+Math.round(FRAME_LAST.verts/1000)+'kv · '
+    +Math.round(FRAME_LAST.verts/3000)+'kt · '+(n?perfTot/n*1000:0).toFixed(1)+'ms · '+cv.width+'\u00d7'+cv.height;
 }
 
 /* ---------- loop ---------- */
@@ -3404,6 +3412,11 @@ function boot(){
   window.addEventListener('pagehide',function(){
     if(!window.__SIM){try{saveGame();}catch(e){}}
   },false);
+  // three taps on the build stamp bring the frame counter up, no URL to type on a phone
+  (function(){var bs=document.getElementById('build');if(!bs)return;var n=0,t=0;
+    bs.addEventListener('pointerdown',function(ev){if(ev&&ev.preventDefault)ev.preventDefault();
+      var now=Date.now();if(now-t>900)n=0;t=now;n++;
+      if(n>=3){n=0;perfToggle();}},false);})();
   window.__BOOT1=Math.round(performance.now());
   requestAnimationFrame(function(){setTimeout(ready,0);});
 }
@@ -4019,6 +4032,6 @@ function propTick(){
 }
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="1df92fba 203624">r313 · 00:56 · 1df92fba</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:auto;cursor:pointer;z-index:50" data-stamp="a1f06b09 205506">r314 · 03:05 · a1f06b09</div>
 </body>
 </html>
