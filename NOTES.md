@@ -59,8 +59,8 @@ They do not add up exactly to the final total because each was measured in its o
 - **City-block side windows on the left half of the track are culled** by their winding: they are
   emitted and never rasterised. That is the current look. Correcting the winding makes windows
   appear where there were none.
-- The **player's shadow banding** (concentric bands) is a known open defect, unrelated to geometry
-  count. Not fixed here.
+- The **player's shadow banding** (concentric bands) was fixed in r316 — see "The shadow that drew
+  no pixels" below. Do not put it back on the list.
 
 ## How to measure again
 
@@ -72,3 +72,101 @@ To reproduce the pixel proof: serve the folder over http (the atlas texture must
 true), fixed seed, `P.z = -dist`, `buildStatic()`, freeze the clock (`PAUSED`), hide the HUD, fix
 the camera, capture, and diff. Zero difference is achievable and was achieved for r313 → r314 at
 dist 100 / 300 / 600 and in fall, close and under-roof cameras.
+
+
+# r316 · ساعة ذهبية (the rooftop golden hour)
+
+Unpushed when this was written: the frames go to the client first, and nothing ships until they
+have been looked at.
+
+## The shadow that drew no pixels
+
+Asked: *why does the single fan reach no pixels?* It was three separate faults, and only the first
+one was the shape of the gradient.
+
+1. **The fan was built in the camera's basis.** `disc()` constructs its vertices from `camRight` and
+   `camUp`, which makes a **vertical** plate. A vertical plate at the player's feet, seen by a camera
+   that looks down the track, is edge-on: it has no area on screen. Zero pixels, whatever the alpha
+   is. That is the whole of the first failure.
+2. **The hand-written replacement was wound the wrong way.** `gl.enable(CULL_FACE)` with
+   `cullFace(BACK)` is on for this batch, so a fan whose triangles run the other way is discarded
+   before it is rasterised. `gdisc` winds (centre, p1, p2) and renders; the replacement wound
+   (centre, p2, p1) and could not.
+3. **`addTri` takes one alpha for all three vertices.** A soft rim is not possible through it, which
+   is why the earlier attempts stacked six discs: six hard rims read as six bands. The per-vertex
+   alpha is what removes the banding, and it needs its own vertex writer.
+
+`gfan(cx,cy,cz,rx,rz,col,aIn,seg,ang)` is that writer: horizontal in world x/z, wound like `gdisc`,
+alpha `aIn` at the centre and 0 at the rim. Proof that it rasterises: paint it `[255,0,0]` at 0.95
+and it is an unmistakable red ellipse on the roof (that frame was the diagnostic, not the fix).
+
+**Length is the part that grounds him.** With the sun at 21 deg, a 1.8 m runner throws a 5 m
+shadow, not a 0.3 m blob. The shadow is now a fan `slen` long along the shadow axis, `slen` computed
+from `LIGHT`'s own elevation, and clipped to the roof he is standing on so it can never hang over a
+gap. A second short fan at the feet keeps the contact.
+
+**The sun in the sky and the shadows now agree.** `SH_AZ` was a hand-written `PI*0.86`, 180 deg from
+the light vector: prop shadows fell toward the sun drawn in the sky. `SH_AZ` is now derived from
+`LIGHT`, and theme 5 draws its sun on the side the light comes from (`sunX` 0.30, not 0.72).
+
+## ساعة ذهبية
+
+`THEMES[5]` was `ضهر` — midday. `W.themeIdx` starts at 5, which is why the game opened on a blue
+sky even after the other themes were warm. Theme 5 is now `ساعة ذهبية`: `skyTop` [26,36,88],
+`skyHor` [255,170,96], `sunCol` [255,148,64], `sunX` 0.30, `sunY` 0.60, `fogCol` [230,176,134],
+`fogS` 120, `fogE` 300, warmer floor and wall palettes, `winLit:1`.
+
+- `LIGHT` is `[-0.80,0.34,0.42]`: 21 deg of elevation instead of 33.
+- **Shading:** `f = 0.58 + 0.66*lit + 0.10*max(-d,0)`, and the channels are weighted
+  `r*(0.86+0.42*lit)`, `g*(0.90+0.20*lit)`, `b*(1.06-0.42*lit)`. Sunlit faces warm toward amber,
+  shaded faces cool toward blue. At `lit = 0.34` (a roof) that is r 1.00 / b 0.92 — the roof reads
+  golden rather than merely dim. Dropping `LIGHT[1]` alone made every roof 17% darker and muddy;
+  the warm channel weight is what fixed it.
+- **Lit windows:** the six window sites were gated on `th.stars`, so only night themes had lit
+  windows. They now take `(th.stars||th.winLit)`: a third lit at golden hour, all of them at night,
+  none by day.
+
+## The bare roof was a rule, not a budget
+
+`pushClutter` rejects anything with `|x| < 2.95` (the runnable band), and the parapet band sits at
+`halfW - 0.72`. Roof half-widths are 3.2–4.2, so on a 3.2 m roof the parapet is at 2.48 and **every
+parapet cluster was rejected**. The narrow roofs — including the one the game opens on — were bare
+by construction. The parapet is also the one line of a roof that is always against the sky.
+
+Dishes now perch on the parapet cap (`x = +-(halfW-0.18)`, `y = p.y + phh`), where they cannot be in
+the runnable band at all. Neighbour roofs carry 10–13 objects instead of 6–8, and dishes take three
+of seven slots instead of one of five.
+
+## Minarets and a dome
+
+`drawLandmarks` runs inside `buildStatic`, so it costs no draw call: a world-anchored grid every
+46 m places a minaret (shaft, gallery, thin upper shaft, green dome, gold finial) or, one in four, a
+mosque dome on a block. They are only placed 70–190 m ahead and 10–12 m off the run, because that is
+where the 360 px frame can hold them: at 40 m the frame's half-width is 8 m and a minaret beside the
+track would be outside it.
+
+## Numbers (theme 5, opening frame, 360x800, fixed seed)
+
+| | r315 live | r316 |
+|---|---|---|
+| draw calls | 4 | 4 |
+| triangles | 44,566 | 51,526 |
+| prop instances | 42 | 173 |
+
+The +6,960 is dishes on the parapet and on the neighbour roofs, and the two landmarks in view. The
+dish model is cheap: 131 extra instances cost about 1.5 k triangles.
+
+## The run still completes
+
+`__TEST.sim(60, 12345)` — the AI plays 60 s of real physics with no rendering:
+**r315: 829 m, 0 deaths. r316: 829 m, 0 deaths.** `__TEST.validate()` returns `[]` in both. Same
+seed, same distance: the world generator and the difficulty curve are untouched by this round.
+
+## Still true, and worth knowing
+
+- The golden hour is the **opening 26 s**. After that the game still rotates through the other five
+  moods (مغرب, ليل, غبار, فجر, عجقة) as it always did. The new shading, the derived shadow azimuth
+  and the long player shadow apply in every theme; only the sky and palettes rotate.
+- The runnable roof is 6.4–8.4 m wide with a 4.7 m runnable band. On a 3.2 m roof there is no floor
+  space for clutter — the density has to live on the parapets and the neighbouring roofs, which is
+  where this round put it.

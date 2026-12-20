@@ -439,7 +439,8 @@ function resetDyn(){vn2=0;}
 
 // one low warm sun: ~33 degrees elevation, off to the left and slightly in front, so every
 // building gets a lit face and a shaded face and the parapets throw a band across their own roof
-var LIGHT=[-0.71,0.55,0.44];
+/* شمس واطية: 0.34 فوق بدل 0.55 — الظل بيطول والسطح بياخد ضوء جانبي */
+var LIGHT=[-0.80,0.34,0.42];
 var FLAT=0;
 function addTri(arr,n,p0,p1,p2,col,l,alpha,uvs){
   var ax=p1[0]-p0[0],ay=p1[1]-p0[1],az=p1[2]-p0[2];
@@ -450,9 +451,12 @@ function addTri(arr,n,p0,p1,p2,col,l,alpha,uvs){
   var lit=d>0?d:0;
   // lit faces are warm, unlit faces take the cool sky fill: that split is what makes an
   // afternoon read as afternoon instead of as flat overcast
-  var f=FLAT?1:(0.44+0.66*lit+0.10*Math.max(-d,0));
+  var f=FLAT?1:(0.58+0.66*lit+0.10*Math.max(-d,0));
   f*=l||1;
-  var r=col[0]*f*(0.90+0.24*lit),g=col[1]*f*(0.94+0.13*lit),b=col[2]*f*(1.05-0.17*lit);
+  // sunlit faces warm toward amber, shaded faces cool toward blue: with the sun this low a roof is
+  // lit almost straight on, so the warm weight on the lit channel is what makes it read golden
+  // rather than merely dim (at lit=0.34 the red channel lands at 1.00 and blue at 0.92).
+  var r=col[0]*f*(0.86+0.42*lit),g=col[1]*f*(0.90+0.20*lit),b=col[2]*f*(1.06-0.42*lit);
   var a=(alpha===undefined?1:alpha),o=n*VSTRIDE;
   var u0=uvs?uvs[0]:0,u1=uvs?uvs[1]:0,u2=uvs?uvs[2]:0,u3=uvs?uvs[3]:0;
   var u4=uvs?uvs[4]:0,u5=uvs?uvs[5]:0;
@@ -562,6 +566,36 @@ function gdisc(cx,cy,cz,rx,rz,col,alpha,seg,ang){
     var p1=pt(a1),p2=pt(a0);
     ensureCap(vn2+3,true);
     vn2=addTri(vbuf2,vn2,[cx,cy,cz],p1,p2,col,1.0,alpha);
+  }
+}
+/* A flat fan on the ground with alpha falling from the centre to nothing at the rim: a soft shadow
+   in ONE layer, so it cannot band.
+   The two earlier attempts failed for a reason that is worth writing down: the first built the fan
+   in the camera's right/up basis (the same helper the coin billboards use), which makes a VERTICAL
+   plate standing in the roof — edge-on to a camera that looks down the track, so zero pixels. The
+   second wrote its own vertices in the reverse winding while CULL_FACE/BACK is on (line 433), so
+   every triangle was culled before it was rasterised. This one is horizontal in world x/z, wound
+   like gdisc (the layered version that does render), and takes alpha per vertex — addTri gives all
+   three vertices one alpha, which is why a soft edge needs its own writer. */
+function gfan(cx,cy,cz,rx,rz,col,aIn,seg,ang){
+  seg=seg||16;ang=ang||0;
+  var ux=Math.cos(ang),uz=Math.sin(ang),vx=-uz,vz=ux;
+  var nx=0,ny=1,nz=0;
+  var lit=LIGHT[1]>0?LIGHT[1]:0;
+  var r=col[0]*(0.86+0.42*lit),g=col[1]*(0.90+0.20*lit),b=col[2]*(1.06-0.42*lit);
+  for(var i=0;i<seg;i++){
+    var a0=i/seg*6.28318,a1=(i+1)/seg*6.28318;
+    var x1=cx+ux*Math.cos(a1)*rx+vx*Math.sin(a1)*rz, z1=cz+uz*Math.cos(a1)*rx+vz*Math.sin(a1)*rz;
+    var x0=cx+ux*Math.cos(a0)*rx+vx*Math.sin(a0)*rz, z0=cz+uz*Math.cos(a0)*rx+vz*Math.sin(a0)*rz;
+    ensureCap(vn2+3,true);
+    var o=vn2*VSTRIDE;
+    vbuf2[o]=cx;vbuf2[o+1]=cy;vbuf2[o+2]=cz;vbuf2[o+3]=r;vbuf2[o+4]=g;vbuf2[o+5]=b;vbuf2[o+6]=aIn;
+    vbuf2[o+7]=0;vbuf2[o+8]=0;vbuf2[o+9]=nx;vbuf2[o+10]=ny;vbuf2[o+11]=nz;
+    vbuf2[o+12]=x1;vbuf2[o+13]=cy;vbuf2[o+14]=z1;vbuf2[o+15]=r;vbuf2[o+16]=g;vbuf2[o+17]=b;vbuf2[o+18]=0;
+    vbuf2[o+19]=0;vbuf2[o+20]=0;vbuf2[o+21]=nx;vbuf2[o+22]=ny;vbuf2[o+23]=nz;
+    vbuf2[o+24]=x0;vbuf2[o+25]=cy;vbuf2[o+26]=z0;vbuf2[o+27]=r;vbuf2[o+28]=g;vbuf2[o+29]=b;vbuf2[o+30]=0;
+    vbuf2[o+31]=0;vbuf2[o+32]=0;vbuf2[o+33]=nx;vbuf2[o+34]=ny;vbuf2[o+35]=nz;
+    vn2+=3;
   }
 }
 // One fan, alpha falling from the centre to nothing at the rim: a soft shadow with no layers, so it
@@ -837,13 +871,16 @@ var THEMES=[ {name:'مغرب',
   wall:[[214,190,152],[200,176,100],[170,88,60],[88,156,152],[220,216,208],[148,94,72],[192,166,132]],
   prop:[[212,80,64],[52,118,196],[62,164,96]],
   propW:[0.3,0.3,0.2,0.2],gapMul:1.1,dens:1.25,accent:[[212,80,64],[52,118,196],[62,164,96],[234,190,56]]},
- {name:'ضهر',
-  skyTop:[40,92,178],skyHor:[238,214,184],sunCol:[255,206,138],sunX:0.30,sunY:0.66,sunSize:0.038,stars:0,
-  fogCol:[196,212,228],fogS:150,fogE:340,
-  floor:[[176,172,166],[190,186,180],[158,154,148]],
-  wall:[[236,232,220],[204,158,74],[152,68,54],[70,124,118],[238,236,230],[140,88,66],[176,180,178],[196,120,92]],
+ {name:'ساعة ذهبية',
+  /* اللقطة اللي اللعبة بتفتح عليها. ضهر كان سماه ضهر وفعلًا كان نهار أزرق فاتح،
+     والقاهرة من فوق في الساعة دي هي أحلى حاجة فيها: شمس واطية، أفق برتقالي،
+     وأزرق غامق فوق. الظل بيطول والسطح بياخد ضوء جانبي دافي. */
+  skyTop:[26,36,88],skyHor:[255,170,96],sunCol:[255,148,64],sunX:0.30,sunY:0.60,sunSize:0.052,stars:0,
+  fogCol:[230,176,134],fogS:120,fogE:300,
+  floor:[[182,160,136],[198,174,148],[160,142,120]],
+  wall:[[228,198,150],[208,180,102],[180,94,64],[92,158,154],[234,226,212],[152,96,70],[200,170,136],[198,120,92]],
   prop:[[214,86,70],[56,120,196],[64,164,100]],
-  propW:[0.28,0.42,0.14,0.16],gapMul:0.95,dens:0.95,accent:[[214,86,70],[56,120,196],[64,164,100],[236,190,58]]}
+  propW:[0.28,0.42,0.14,0.16],gapMul:0.95,dens:0.95,winLit:1,accent:[[214,86,70],[56,120,196],[64,164,100],[236,190,58]]}
 ];
 
 // only fields something actually reads. nextZ, buildSeed, cache and the old W.obstacles array
@@ -860,7 +897,9 @@ function jumpRange(v,vy){return v*airTimeMax(vy);}
    one sun for the whole game: shadows fall away from the sun drawn in the sky.
    A prop of height h throws its footprint sideways by h*SH_LEN along SH_AZ, and the
    quad is sheared so the shadow leaves the object at its base and widens at the tip. */
-var SH_AZ=Math.PI*0.86, SH_LEN=0.62;
+// derived from the same sun the shading uses, so a prop's shadow and the player's shadow point the
+// same way and away from the sun drawn in the sky (it used to be a hand-written azimuth, 180 deg out)
+var SH_AZ=Math.atan2(-LIGHT[2],-LIGHT[0]), SH_LEN=1.15;
 function sunShadow(x0,x1,z0,z1,y,h,alpha){
   if(window.__NOSHADOWQ)return;
   var ox=h*SH_LEN*Math.cos(SH_AZ), oz=h*SH_LEN*Math.sin(SH_AZ);
@@ -1007,13 +1046,15 @@ function mkPlatform(zStart,y,dist,safeStart){
     p.clutter.push({x:x,z:z,k:k,s:sc,ph:ph});
   }
   for(var side2=-1;side2<=1;side2+=2){
-    var clusters=2+Math.floor(rnd()*2);
+    var clusters=4+Math.floor(rnd()*2);
     for(var ci2=0;ci2<clusters;ci2++){
       var cz=p.z1+2.0+((ci2+0.35+rnd()*0.5)/clusters)*(Math.max(1,p.len-4.0));
       var n2=1+Math.floor(rnd()*3);                        // one to three in a cluster
       for(var ii=0;ii<n2;ii++){
         var kk2=rnd();
-        var kk2i=kk2<0.34?0:(kk2<0.58?1:(kk2<0.82?2:3));
+        // dishes carry this look: on a Cairo roof the dishes outnumber everything else, so they
+        // take the largest share of the cluster and the tank/AC/crate split the rest
+        var kk2i=kk2<0.30?0:(kk2<0.50?1:(kk2<0.64?2:3));
         pushClutter(side2*(p.halfW-0.72-rnd()*0.38),cz+ii*1.55-rnd()*0.35,kk2i,0.72+rnd()*0.34,rnd());
       }
     }
@@ -1021,11 +1062,26 @@ function mkPlatform(zStart,y,dist,safeStart){
   // ---- near clutter: the band closest to the lane edge, where the camera spends its time ----
   // The parapet clusters are 3.5-4 m out and the eye reads the middle of the roof as empty. These sit
   // just outside the outer lane (2.95 m) so they are as close as the fairness rule allows.
-  var nearN=1+Math.floor(rnd()*2);
+  var nearN=2+Math.floor(rnd()*2);
   for(var ni=0;ni<nearN;ni++){
     var nside=(rnd()<0.5?-1:1);
     var nz2=p.z1+1.5+rnd()*Math.max(0.5,p.len-3.0);
     pushClutter(nside*(2.98+rnd()*0.34),nz2,(rnd()<0.5?3:2),0.62+rnd()*0.22,rnd());
+  }
+  // ---- dishes on the parapet ----
+  // The parapet is the one line of a roof that is always against the sky, and in Cairo it is lined
+  // with dishes. Perched on the cap they read from the chase camera, and they can never be in the
+  // runnable band: the band stops at 2.8 m and the parapet is the roof edge. The old floor rule
+  // (|x| >= 2.95) rejected the whole parapet band on a 3.2 m roof, which is why the narrow roofs —
+  // including the one the game opens on — came out bare.
+  var phh2=0.78+((p.bi%3)*0.18);
+  for(var side3=-1;side3<=1;side3+=2){
+    var nn2=2+Math.floor(rnd()*3);
+    for(var qi2=0;qi2<nn2;qi2++){
+      var pz3=p.z1+1.8+((qi2+0.3+rnd()*0.5)/nn2)*(Math.max(1,p.len-3.4));
+      if(stairZ!==null&&Math.abs(pz3-stairZ)<2.6)continue;
+      p.clutter.push({x:side3*(p.halfW-0.18),z:pz3,k:3,s:0.58+rnd()*0.22,ph:rnd(),yy:phh2+0.02});
+    }
   }
   // against the back wall, where things get put out of the way
   if(rnd()<0.7){
@@ -1126,6 +1182,7 @@ function buildStatic(){
   }
   drawStreet(th);
   drawCity(th);
+  drawLandmarks(th);
   // no distant skyline band: at 140-250m the fog (98-245) already washes it to the sky colour,
   // so it read as pale slabs floating over the roofs and could cover the sun. See shots/skyline_iso.png.
 }
@@ -1147,7 +1204,7 @@ function drawPlatform(p,th){
   // no module, no grid: the screed is one slab, and what breaks it up is large-scale patch tone
   // (3-8 m, hashed per building) plus repairs, tar, dust and cracks. Nothing here repeats at a
   // unit scale, because a repeating module is the thing that reads as a bathroom floor.
-  var conc=mix3([112,108,99],warm,0.38);              // warm grey concrete, ~0x8a8579 after the theme tint
+  var conc=mix3([112,108,99],warm,0.50);              // warm grey concrete, ~0x8a8579 after the theme tint
   // ---- one write, not six ----
   // The slab used to be drawn, then 11 patch plates over it, then tar seams, water stains with their
   // rims, 46 grit plates, joints and repairs: five or six passes over the same pixels, every frame,
@@ -1462,7 +1519,7 @@ function drawPlatform(p,th){
     box(B.x+(B.w/2+0.12),B.top+0.78,B.z,0.24,0.62,B.d+0.34,shade(B.c,0.98),1.0);
     // a bare neighbouring roof is a grey rectangle from above. Three or four of the same objects
     // the play path uses turn it into a place, and it costs nothing: no new assets, no new code.
-    var npn=6+(h32(B.ci*59+Math.round(B.z))%3);   // six to eight: three read as a bare roof at this angle
+    var npn=10+(h32(B.ci*59+Math.round(B.z))%4);  // ten to thirteen: at 360 px six read as a bare roof
     for(var nb=0;nb<npn;nb++){
       var hn=h32(B.ci*977+nb*131+Math.round(B.z*7));
       // clustered along the edge that faces the run, in twos and threes with gaps: people put things
@@ -1472,7 +1529,7 @@ function drawPlatform(p,th){
       var toward=(B.x>0?-1:1);
       var nkx=B.x+toward*(B.w*0.5-0.55-((hn%100)/100)*0.5);
       var nkz=B.z+((cl-1)*B.d*0.30)+((cj-1)*0.62)+((((hn>>>10)%100)/100)-0.5)*0.30;
-      var nk=(hn>>>20)%5;
+      var nk=(hn>>>20)%7;                 // dishes take three of the seven slots: a Cairo roof is mostly dishes
       var nsc=0.72+(((hn>>>4)%100)/100)*0.5;
       if(nk===0){                                            // water drum
         var dcn=[[150,104,72],[138,96,66],[160,112,78]][(hn>>>7)%3];
@@ -1530,7 +1587,7 @@ function drawPlatform(p,th){
           for(var cc=0;cc<colsN;cc++){
             var wzN=B.z-B.d/2+1.0+cc*((B.d-2.0)/Math.max(1,colsN-1));
             if(wzN>B.z+B.d/2-0.6)continue;
-            var lit=th.stars?((h32(B.ci*131+rr2*17+cc*5+side)%10)<6):false;
+            var lit=(th.stars||th.winLit)?((h32(B.ci*131+rr2*17+cc*5+side)%10)<(th.stars?6:3)):false;
             var wc1=lit?[255,206,120]:wc0;
             var qw=[[fxx,wyN,wzN-0.45],[fxx,wyN,wzN+0.45],[fxx,wyN+1.2,wzN+0.45],[fxx,wyN+1.2,wzN-0.45]];
             quadS(qw,wc1,0.95,side>0);
@@ -1557,7 +1614,7 @@ function drawPlatform(p,th){
           for(var cw=0;cw<colsW;cw++){
             var wx3=B.x-B.w/2+1.0+cw*((B.w-2.0)/Math.max(1,colsW-1));
             if(wx3>B.x+B.w/2-0.6)continue;
-            var lit3=th.stars?((h32(B.ci*211+rr3*19+cw*7+zside)%10)<6):false;
+            var lit3=(th.stars||th.winLit)?((h32(B.ci*211+rr3*19+cw*7+zside)%10)<(th.stars?6:3)):false;
             var wc3=lit3?[255,206,120]:wc0;
             var qz=[[wx3-0.45,wy3,fzz],[wx3+0.45,wy3,fzz],[wx3+0.45,wy3+1.2,fzz],[wx3-0.45,wy3+1.2,fzz]];
             quadS(qz,wc3,0.95,false);
@@ -1734,7 +1791,7 @@ function drawCity(th){
         if(wyC<base+4)break;
         for(var wcC=0;wcC<colsC;wcC++){
           var wzC=zc-d/2+1.0+wcC*((d-2.0)/Math.max(1,colsC-1));
-          var litC=th.stars?((h32(ci*131+wr*17+wcC*7+side*3)%10)<4):false;
+          var litC=(th.stars||th.winLit)?((h32(ci*131+wr*17+wcC*7+side*3)%10)<(th.stars?4:2)):false;
           var wcol=litC?[255,206,120]:shade(col,0.60);
           var q=[[fx,wyC,wzC-0.42],[fx,wyC,wzC+0.42],[fx,wyC+1.1,wzC+0.42],[fx,wyC+1.1,wzC-0.42]];
           quadS(q,wcol,1.0,false);                                  // far blocks: one winding, the inner face is the one seen
@@ -1754,7 +1811,7 @@ function drawCity(th){
         if(wyF<base+3)break;
         for(var fc=0;fc<colsF;fc++){
           var wxF=x-w/2+0.9+fc*((w-1.8)/Math.max(1,colsF-1));
-          var litF=th.stars?((h32(ci*211+fr*13+fc*5+side*7)%10)<4):false;
+          var litF=(th.stars||th.winLit)?((h32(ci*211+fr*13+fc*5+side*7)%10)<(th.stars?4:2)):false;
           var wcolF=litF?[255,206,120]:shade(col,0.56);
           var fq=[[wxF-0.34,wyF,fz2],[wxF+0.34,wyF,fz2],[wxF+0.34,wyF+1.15,fz2],[wxF-0.34,wyF+1.15,fz2]];
           CENSUS.win++;
@@ -1789,6 +1846,51 @@ function drawCity(th){
         box(x2,base+(t2-base)/2,z2,w*0.8,t2-base,d*0.9,shade(col,0.86),1.0);
       }
     }
+  }
+}
+/* ---- minarets and a dome: the one thing a Cairo roofscape has that a city of boxes does not ----
+   Two or three minarets and a mosque dome stand well above our roof plane, at different distances,
+   so the eye reads depth behind the jump track instead of a wall of prisms. They are anchored to a
+   world grid (every 46 m) so they stay put while the player advances and a new one arrives as the
+   window moves, and they are emitted into the same static batch as the city: no extra draw call. */
+function minaret(x,z,topY,th){
+  var base=-30.4, ST=[228,214,182], STD=[206,190,156], GR=[104,150,128];
+  var shaftH=topY-base-6.4;
+  cyl(x,base,z,1.05,shaftH,8,ST,1.0);                       // shaft, street to gallery
+  cyl(x,base+shaftH*0.55,z,1.30,0.45,8,STD,1.0);            // a stone band up the shaft
+  cyl(x,topY-6.4,z,1.55,0.55,8,STD,1.0);                    // gallery floor, overhangs the shaft
+  cyl(x,topY-5.85,z,1.50,1.0,8,ST,1.0);                     // gallery parapet
+  cyl(x,topY-4.85,z,0.60,3.0,8,ST,1.0);                     // the thin upper shaft
+  cyl(x,topY-1.85,z,0.95,0.55,8,STD,1.0);                   // dome drum
+  cyl(x,topY-1.30,z,0.86,0.75,8,GR,1.0);                    // green dome
+  cyl(x,topY-0.55,z,0.46,0.45,8,GR,1.0);
+  box(x,topY+0.05,z,0.09,0.65,0.09,[214,178,96],1.0);       // gold finial
+}
+function mosqueDome(x,z,th){
+  var base=-30.4, top=0.0, col=[232,220,196], GR=[110,152,134];
+  box(x,base+(top-base)/2,z,11,top-base,9,col,1.0);
+  plate(x-5.5,x+5.5,z-4.5,z+4.5,top+0.05,shade(col,1.10),1.0);
+  cyl(x,top,z,4.4,1.2,10,shade(col,1.04),1.0);              // drum
+  cyl(x,top+1.2,z,4.6,1.8,10,GR,1.0);                       // dome
+  cyl(x,top+3.0,z,3.4,1.2,10,GR,1.0);
+  cyl(x,top+4.2,z,1.9,0.8,10,GR,1.0);
+  box(x,top+5.3,z,0.12,0.9,0.12,[214,178,96],1.0);          // finial
+}
+function drawLandmarks(th){
+  window.__LM=[];
+  if(window.__NOLANDMARK)return;
+  var kA=Math.floor((P.z-180)/46), kB=Math.floor((P.z+25)/46);
+  for(var k=kA;k<=kB;k++){
+    var h=h32(k*2654435761+911);
+    // every cell in the window carries a landmark: at 70-190 m three of them are in shot at once
+    var side=((h>>>3)&1)?1:-1;
+    var x=side*(10.0+((h>>>7)%3)*1.1);                       // 10.0 .. 12.2 m off the run
+    var z=k*46+6+((h>>>11)%24);
+    if(z<P.z-190||z>P.z-70)continue;   // far enough to sit above the roofline, near enough to be in the shot
+    var lm={k:((h>>>17)&3)===0?'dome':'minaret',x:x,z:z,top:7+((h>>>15)%9)};
+    (window.__LM=window.__LM||[]).push(lm);
+    if(lm.k==='dome')mosqueDome(x,z,th);                       // one in four: the dome
+    else minaret(x,z,lm.top,th);                               // the rest: a minaret over the roof line
   }
 }
 function drawStreet(th){
@@ -2196,24 +2298,34 @@ function drawShadow(){
   if(gy===null)return;
   var h=Math.max(0,P.y-gy);
   var k=Math.min(1,h/3.2);                 // 0 = on the roof, 1 = high in the air
-  var r=0.55-0.30*k;                       // ellipse shrinks as he rises
-  var a=0.36-0.26*k;                       // and fades
+  var a=0.55-0.38*k;                       // fades as he rises
   // low sun: the shadow falls away from the sun and stretches along that axis
-  var ang=Math.atan2(0.56,-0.83);          // world direction away from the sun (screen: down-left)
+  /* نفس اتجاه الشمس المستخدم في تظليل المدينة — قبل كده كان رقم مكتوب بالإيد
+     ومابيتغيّرش لو الشمس اتغيّرت */
+  var ang=Math.atan2(-LIGHT[2],-LIGHT[0]);
   var dx=Math.cos(ang),dz=Math.sin(ang);
-  var off=r*0.55;                          // start at his feet, extend away
-  var cx=P.x+dx*off, cz=P.z+dz*off;
+  // A sun 21 deg up throws a shadow 2.7x the caster's height: a 1.8 m runner casts about 5 m. The
+  // old 0.3 m blob under his feet did not ground him at all; this does.
+  var el=Math.atan2(LIGHT[1],Math.sqrt(LIGHT[0]*LIGHT[0]+LIGHT[2]*LIGHT[2])||1);
+  var slen=(1.0+h)/Math.max(0.20,Math.tan(el));
+  // never let it hang off the roof he is standing on: a shadow floating over a gap is worse than none
+  var lim=999;
+  if(pl){
+    if(dx>0.01)lim=Math.min(lim,(pl.halfW-P.x)/dx); else if(dx<-0.01)lim=Math.min(lim,(-pl.halfW-P.x)/dx);
+    if(dz>0.01)lim=Math.min(lim,(pl.z0-P.z)/dz);    else if(dz<-0.01)lim=Math.min(lim,(pl.z1-P.z)/dz);
+  }
+  slen=Math.max(0.7,Math.min(slen,lim-0.15));
+  var cx=P.x+dx*slen*0.5, cz=P.z+dz*slen*0.5;
   var y=gy+0.028;
   // a figure's shadow is not an ellipse: two overlapping discs along the shadow axis, one for the
   // body and one for the head, with the whole thing built from faint layers so the edge dies out
   // instead of ending on a hard line. Six thin layers replace three heavy ones.
-  var SHC=[40,34,44];
-  for(var li=0;li<6;li++){
-    var k=1-li*0.14;
-    var aa=a*0.55;
-    gdisc(cx,y+0.004+li*0.0015,cz,r*1.42*k,r*0.78*k,SHC,aa,22,ang);          // body
-    gdisc(cx-dx*r*0.95,y+0.004+li*0.0015,cz-dz*r*0.95,r*0.52*k,r*0.44*k,SHC,aa,16,ang); // head end
-  }
+  /* Six overlapping layers each with a hard rim is exactly what drew the concentric steps at his
+     feet: every layer's edge is a step, and six steps read as a target. One fan whose alpha falls
+     to zero at the rim has no edge to step on. */
+  var SHC=[34,30,42];
+  gfan(cx,y+0.006,cz,slen*0.5,0.42+0.12*k,SHC,a,20,ang);                  // the long shadow
+  gfan(P.x+dx*0.26,y+0.005,P.z+dz*0.26,0.60,0.38,SHC,a*0.95,14,ang);      // contact at his feet
 }
 function drawCoins(t){
   for(var i=0;i<W.coins.length;i++){
@@ -3778,7 +3890,9 @@ function charAttach(g,clipSrc){
   // state machine asks for Run and gets Run whatever the exporter decided to prefix it with
   // collect the target skeleton's bone names, then rebuild each clip against them
   var bones={};
-  model.traverse(function(o){if(o.isBone)bones[o.name]=true;});
+  model.traverse(function(o){if(o.isBone){
+    bones[o.name]=true;
+  }});
   var anims=(clipSrc&&clipSrc.animations)||[];
   for(var i=0;i<anims.length;i++){
     var c=anims[i];
@@ -3970,9 +4084,9 @@ function propBuildCaps(i,m){
 // built lazily: this file is parsed before three.min.js has loaded, and constructing a THREE object
 // at parse time throws and kills every declaration after it (which is why the props loaded but
 // nothing was ever placed)
-var PROP_M=null,PROP_Q=null,PROP_P=null,PROP_S=null,PROP_UP=null;
+var PROP_M=null,PROP_Q=null,PROP_P=null,PROP_S=null,PROP_UP=null,PROP_E=null;
 function propTick(){
-  if(!PROP_M){PROP_M=new THREE.Matrix4();PROP_Q=new THREE.Quaternion();PROP_P=new THREE.Vector3();PROP_S=new THREE.Vector3();PROP_UP=new THREE.Vector3(0,1,0);}
+  if(!PROP_M){PROP_M=new THREE.Matrix4();PROP_Q=new THREE.Quaternion();PROP_P=new THREE.Vector3();PROP_S=new THREE.Vector3();PROP_UP=new THREE.Vector3(0,1,0);PROP_E=new THREE.Euler(0,0,0,'YXZ');}
   // GLTFLoader arrives in its own script after three.min.js, so the first attempt inside threeInit
   // can run before the loader exists. Keep asking until it does.
   if(!PROP.ready&&!PROP.tried)propLoad();
@@ -4000,8 +4114,12 @@ function propTick(){
         if(o.im.count>=PROP.cap)continue;
         // face the track: items sit against the parapets with their working side toward the roof
         var yaw=(pr.x<0?Math.PI*0.5:-Math.PI*0.5)+((pr.ph||0)%1.0)*0.9-0.45;
-        PROP_Q.setFromAxisAngle(PROP_UP,yaw);
-        PROP_P.set(pr.x,p.y+fit.yOff*(s/fit.scale),pr.z);
+        // a satellite dish is bolted to a post and aimed: none of them are level, and the tilt is
+        // half of why a roof of dishes reads as dishes instead of as grey plates
+        var tilt=(model===1)?((pr.ph||0)*2-1)*0.24:0;
+        if(tilt)PROP_Q.setFromEuler(PROP_E.set(tilt,yaw,0,'YXZ'));
+        else PROP_Q.setFromAxisAngle(PROP_UP,yaw);
+        PROP_P.set(pr.x,p.y+(pr.yy||0)+fit.yOff*(s/fit.scale)+Math.abs(tilt)*0.5,pr.z);
         PROP_S.set(s,s,s);
         PROP_M.compose(PROP_P,PROP_Q,PROP_S);
         o.im.setMatrixAt(o.im.count++,PROP_M);
@@ -4034,6 +4152,6 @@ function propTick(){
 }
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:auto;cursor:pointer;z-index:50" data-stamp="b825b72f 205902">r315 · 03:12 · b825b72f</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:auto;cursor:pointer;z-index:50" data-stamp="e59ab28e 0941">r316 · 09:41 · e59ab28e</div>
 </body>
 </html>
