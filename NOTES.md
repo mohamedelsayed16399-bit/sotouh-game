@@ -170,3 +170,42 @@ seed, same distance: the world generator and the difficulty curve are untouched 
 - The runnable roof is 6.4–8.4 m wide with a 4.7 m runnable band. On a 3.2 m roof there is no floor
   space for clutter — the density has to live on the parapets and the neighbouring roofs, which is
   where this round put it.
+
+
+# r317 · the runner
+
+## Three silent no-ops in a row
+
+1. **`charDress()` had never run.** It paints the body by height bands and returns early when the
+   geometry has no `color` attribute. This model has none — it is one texture atlas — so the
+   function had been dead since it was written. It looked like the character was dressed by design.
+2. **The kit call read `ms[ms.length]`.** It sat after the material loop and used the loop variable,
+   which is `var`-scoped, so it was `undefined` by then and `charKit()` returned on its first line.
+   Two attempts produced identical frames before I read the code instead of the picture.
+3. **A texture cannot be multiplied into a colour it does not have.** The shirt is red in the
+   atlas; multiplying by cream keeps it red. The bands had to go into the material, not the geometry.
+
+The fix is `onBeforeCompile` on the skinned mesh's material: bind-pose height picks the band, and
+the fragment mixes the atlas colour toward the kit. Head and hands are above the top band and keep
+their own colours, which is why the face survived.
+
+## What the eye actually needed
+
+The first kit was a light top on a light roof, and it made the player **less** readable than the
+red t-shirt he came with: same value as the surface he stands on. He is now a deep teal top, light
+warm shorts, light shoes. Teal is nowhere else in this palette at that value, and the top sits well
+below the roof's value, so he is the darkest, most saturated thing in the frame.
+
+## Arms
+
+The retargeted mascot Run clip does swing the arms, but barely. `charArms()` post-multiplies a swing
+onto the upper arms and elbows on the clip's own cadence (so it cannot drift out of step with the
+legs), 0.45 rad of upper arm, 0.35 of elbow.
+
+## Feather the bands
+
+A hard band boundary draws a line across a limb. The shorts boundary at hk=0.325 crossed the leg and
+read as a knee pad. All three bands are `smoothstep` pairs now, 4% of body height wide.
+
+Cost: none. The kit is a shader, the arms are bone rotations: 4 draw calls, ~51.5 k triangles, same
+as r316.

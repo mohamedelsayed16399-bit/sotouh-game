@@ -3828,6 +3828,39 @@ function charDress(o){
   g.setAttribute('color',new THREE.BufferAttribute(col,3));
 }
 
+/* The model is a low-poly spectator in a red t-shirt. From behind, at 360 px, in a golden-hour
+   frame, that is one dark mass: no shoulders, no kit, nothing for the eye to hold. A runner reads
+   by three blocks of value — a bright top, a dark short, a bright shoe — so the kit is remixed in
+   place over the model's own vertex colours. The head and hands keep theirs, which is why this
+   mixes toward the kit instead of overwriting it: a hard repaint by height band would paint the
+   face. */
+// The model carries no vertex colours — it is one texture atlas — so a kit cannot be painted by
+// writing colours into the geometry; the red shirt would stay red under any multiplication. The
+// bands go into the material instead, on the bind-pose height, which is a stable measure of where
+// on the body a fragment is. The head and hands are above the top band and keep the atlas colours.
+function charKit(o,m){
+  if(!m||m.userData.kit)return;
+  m.userData.kit=1;
+  var bb=new THREE.Box3().setFromBufferAttribute(o.geometry.attributes.position);
+  var y0=bb.min.y, yh=Math.max(0.001,bb.max.y-bb.min.y);
+  m.onBeforeCompile=function(sh){
+    sh.uniforms.uK0={value:y0};sh.uniforms.uK1={value:yh};
+    sh.vertexShader='varying float vKy;\n'+sh.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n  vKy=position.y;');
+    sh.fragmentShader='varying float vKy;\nuniform float uK0;\nuniform float uK1;\n'+sh.fragmentShader.replace(
+      '#include <color_fragment>',
+      '#include <color_fragment>\n'+
+      '  float hk=clamp((vKy-uK0)/max(0.001,uK1),0.0,1.0);\n'+
+      '  float wShoe=1.0-smoothstep(0.030,0.062,hk);\n'+
+      '  float wShort=smoothstep(0.300,0.352,hk)*(1.0-smoothstep(0.486,0.524,hk));\n'+
+      '  float wTop=smoothstep(0.486,0.524,hk)*(1.0-smoothstep(0.836,0.872,hk));\n'+
+      '  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.96,0.95,0.92),wShoe*0.90);\n'+
+      '  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.90,0.87,0.78),wShort*0.86);\n'+
+      '  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.045,0.31,0.35),wTop*0.88);');
+  };
+  m.needsUpdate=true;
+}
+
 function charAttach(g,clipSrc){
   var model=g.scene;
   model.traverse(function(o){
@@ -3849,6 +3882,7 @@ function charAttach(g,clipSrc){
         if(!m.map&&o.geometry&&o.geometry.attributes&&o.geometry.attributes.color)m.vertexColors=true;
         if(m.envMapIntensity!==undefined)m.envMapIntensity=0;
         m.needsUpdate=true;
+        if(o.isSkinnedMesh)charKit(o,m);
       }
     }
   });
@@ -3892,6 +3926,10 @@ function charAttach(g,clipSrc){
   var bones={};
   model.traverse(function(o){if(o.isBone){
     bones[o.name]=true;
+    if(o.name==='Braco_E')CHAR.bracoE=o;
+    if(o.name==='Braco_D')CHAR.bracoD=o;
+    if(o.name==='Antebraco_E')CHAR.anteE=o;
+    if(o.name==='Antebraco_D')CHAR.anteD=o;
   }});
   var anims=(clipSrc&&clipSrc.animations)||[];
   for(var i=0;i<anims.length;i++){
@@ -3964,6 +4002,27 @@ function charTick(dt){
     if(want!==CHAR.cur)charPlay(want,0.18);
   }
   CHAR.mixer.update(dt);
+  charArms();
+}
+
+/* The retargeted mascot Run clip swings the arms, but not far: the arms stay close to the body and
+   at chase distance the figure reads as a torso on two legs. The legs come from the clip; the arms
+   are driven here, on the clip's own cadence so they cannot drift out of step with it, and in
+   opposition to each other. Post-multiplied after mixer.update, so it is added to the clip's pose
+   rather than replacing it, and the next frame starts from the clip again. */
+function charArms(){
+  if(!CHAR.bracoE||!CHAR.bracoD)return;
+  var run=(CHAR.cur==='Run')&&CHAR.actions&&CHAR.actions.Run;
+  if(!run)return;
+  var amp=0.45, elb=0.35;
+  var a=CHAR.actions.Run, T=a.getClip().duration||0.7;
+  var ph=(a.time/T)*Math.PI*2, sw=Math.sin(ph);
+  var q=CHAR.q||(CHAR.q=new THREE.Quaternion());
+  var ax=CHAR.ax||(CHAR.ax=new THREE.Vector3(1,0,0));
+  CHAR.bracoE.quaternion.multiply(q.setFromAxisAngle(ax, amp*sw));
+  CHAR.bracoD.quaternion.multiply(q.setFromAxisAngle(ax,-amp*sw));
+  if(CHAR.anteE)CHAR.anteE.quaternion.multiply(q.setFromAxisAngle(ax, (elb+0.18*sw)));
+  if(CHAR.anteD)CHAR.anteD.quaternion.multiply(q.setFromAxisAngle(ax, (elb-0.18*sw)));
 }
 
 /* ================= real rooftop clutter (CC0 glTF, instanced) =================
@@ -4152,6 +4211,6 @@ function propTick(){
 }
 
 </script>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:auto;cursor:pointer;z-index:50" data-stamp="e59ab28e 0941">r316 · 09:41 · e59ab28e</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:auto;cursor:pointer;z-index:50" data-stamp="57211f9e 0945">r317 · 09:45 · 57211f9e</div>
 </body>
 </html>
