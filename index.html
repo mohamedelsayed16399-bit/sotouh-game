@@ -183,7 +183,7 @@ h1{font-size:44px;font-weight:900;color:#ffe9a8;letter-spacing:2px;
 </style>
 </head>
 <body>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="e201d9be 237278">r326 · 15:46 · e201d9be</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="r327">r327 · نسخة محسّنة</div>
 <div id="wrap">
   <canvas id="cv"></canvas>
   <div class="ui">
@@ -211,7 +211,7 @@ h1{font-size:44px;font-weight:900;color:#ffe9a8;letter-spacing:2px;
 
     <div class="screen" id="menu">
       <h1>سطوح</h1>
-      <div class="sub">اجري على أسطح القاهرة.<br>لمّ الفلوس، اقفز الفراغات، وابعد عن العوائق.<br>اسحب فوق تنط، تحت تتزحلق، يمين وشمال تغيّر الحارة.</div>
+      <div class="sub">✨ نسخة محسّنة r327 — شخصية أوضح وعوائق أعدل<br>اجري على أسطح القاهرة.<br>لمّ الفلوس، اقفز الفراغات، وابعد عن العوائق.<br>اسحب فوق تنط، تحت تتزحلق، يمين وشمال تغيّر الحارة.</div>
       <div class="sub" id="mBadSave" style="display:none;color:#ffd08a"></div>
       <div class="sub" id="mNoSave" style="display:none;color:#ffb4a2">المتصفح مش بيسمح بالحفظ هنا — نتيجتك وفلوسك هتضيع لما تقفل الصفحة. افتح اللينك في كروم عادي عشان تتحفظ.</div>
       <div class="stats">
@@ -897,7 +897,7 @@ function drawBatch(arr,count,buf,mvp,campos,th,cached,blend,noDepth){
 }
 /* ================= world / track ================= */
 var LANES=[-2.35,0,2.35];
-var G=36, JUMP_MIN=8.0, JUMP_MAX=12.9, DOUBLE_ADD=9.4;
+var G=36, JUMP_MIN=9.2, JUMP_MAX=12.9 // r327: a short tap still clears, DOUBLE_ADD=9.4;
 // a slide bar must sit at least this far from the roof's far edge.
 // the validator checks BAR_EDGE_MIN-0.5 (10.0): keep them together, a change to one without the other is a silent disagreement.
 var BAR_EDGE_MIN=10.5;
@@ -945,10 +945,10 @@ var THEMES=[ {name:'مغرب',
   /* اللقطة اللي اللعبة بتفتح عليها. ضهر كان سماه ضهر وفعلًا كان نهار أزرق فاتح،
      والقاهرة من فوق في الساعة دي هي أحلى حاجة فيها: شمس واطية، أفق برتقالي،
      وأزرق غامق فوق. الظل بيطول والسطح بياخد ضوء جانبي دافي. */
-  skyTop:[26,36,88],skyHor:[255,170,96],sunCol:[255,148,64],sunX:0.30,sunY:0.60,sunSize:0.052,stars:0,
+  skyTop:[18,42,110],skyHor:[255,178,92],sunCol:[255,148,64],sunX:0.30,sunY:0.60,sunSize:0.052,stars:0,
   fogCol:[230,176,134],fogS:120,fogE:300,
-  floor:[[182,160,136],[198,174,148],[160,142,120]],
-  wall:[[228,198,150],[208,180,102],[180,94,64],[92,158,154],[234,226,212],[152,96,70],[200,170,136],[198,120,92]],
+  floor:[[196,158,118],[214,178,134],[172,134,104]],
+  wall:[[238,204,148],[222,182,96],[196,96,58],[64,170,160],[240,232,214],[168,98,66],[214,176,132],[216,118,84]],
   prop:[[214,86,70],[56,120,196],[64,164,100]],
   propW:[0.28,0.42,0.14,0.16],gapMul:0.95,dens:0.95,winLit:1,accent:[[214,86,70],[56,120,196],[64,164,100],[236,190,58]]}
 ];
@@ -958,7 +958,7 @@ var THEMES=[ {name:'مغرب',
 var W={plats:[],coins:[],gems:[],themeIdx:5,themeDist:0,
        themeFade:1,prevThemeIdx:0,statDirty:true};
 
-function speedAt(dist){return Math.min(9.6+dist*0.0115,22.5);}
+function speedAt(dist){return Math.min(9.2+dist*0.009,20.5);} // r327: gentler ramp, human reaction stays possible late
 function airTimeMax(vy){return 2*vy/G;}
 function jumpRange(v,vy){return v*airTimeMax(vy);}
 
@@ -1014,11 +1014,11 @@ function mkPlatform(zStart,y,dist,safeStart){
   var pdist=pd0;
   // density ramp: the per-metre obstacle count used to be flat, so the second minute only
   // got faster, not busier. Landing zone and row spacing tighten with distance instead.
-  var safe=safeStart||(pdist>600?9.8:11.5);
+  var safe=safeStart||(pdist>600?11.0:13.0); // r327 longer landing zone
   // two decisions closer together than half a second overlap their clearance windows
   // (the widest window is 355ms), which makes one of them impossible. 0.5s is the floor;
   // above it, a faster runner gets the same half-second in more metres.
-  var step=Math.max(6.5, speedAt(pdist)*0.72);
+  var step=Math.max(8.0, speedAt(pdist)*0.95); // r327: ~0.95s between decisions
   var rowCap=pdist>1200?2:2;
   var nRow=Math.max(1,Math.min(rowCap,Math.floor((len-safe-7)/step)+1));
   var prevFree=-1,prevZ=999;
@@ -1026,17 +1026,17 @@ function mkPlatform(zStart,y,dist,safeStart){
     var z=p.z0-safe-i*Math.max(step,(len-safe-9)/Math.max(nRow,1))-rr(0,1.2);
     if(z<p.z1+7.0)continue;
     if(prevZ-z<step)continue;                     // same floor inside one roof
-    if(z>LASTZ-Math.max(6.5,speedAt(pdist)*0.72))continue;   // ...and across roof edges
+    if(z>LASTZ-Math.max(8.0,speedAt(pdist)*0.95))continue;   // ...and across roof edges
     var r=rnd();
-    if(pdist<200){continue;}
+    if(pdist<240){continue;} // r327 longer classroom
     // the first obstacle a player meets is one lane, never a bar or a crate: one clear decision,
     // with the lane hint firing 34 m before it
-    if(pdist<260)r=0.75;                      // first 200 m: pure gap-running, no obstacles
-    if(r<0.30&&z>p.z1+BAR_EDGE_MIN){ // overhead bar spanning all lanes -> slide (raised: the slide must actually appear)
-      p.obs.push({t:'bar',lane:-1,z:z,w:9.0,h:0.9,yb:1.15,yt:2.1,col:th.accent[Math.floor(rnd()*4)]});LASTZ=z;
-    }else if(r<0.50&&z>p.z1+10.0){ // full-width low crate -> jump
-      p.obs.push({t:'crate',lane:-1,z:z,w:6.2,h:0.85,d:1.1,col:[150,104,66]});LASTZ=z;
-    }else if(r<0.62){ // two lanes blocked, one always free
+    if(pdist<340)r=0.75;                      // first 200 m: pure gap-running, no obstacles
+    if(r<0.22&&z>p.z1+BAR_EDGE_MIN){ // overhead bar spanning all lanes -> slide (raised: the slide must actually appear)
+      p.obs.push({t:'bar',lane:-1,z:z,w:9.0,h:0.9,yb:1.28,yt:2.15,col:th.accent[Math.floor(rnd()*4)]});LASTZ=z;
+    }else if(r<0.36&&z>p.z1+10.0){ // full-width low crate -> jump
+      p.obs.push({t:'crate',lane:-1,z:z,w:6.2,h:0.78,d:1.1,col:[150,104,66]});LASTZ=z;
+    }else if(r<0.44){ // two lanes blocked, one always free
       var free=Math.floor(rnd()*3);
       if(free===prevFree&&prevZ-z<11)free=(free+1)%3;
       // THE FREE LANE MUST BE FREE IN SPACE, NOT JUST IN THIS ROW: a single-lane obstacle from a
@@ -1188,13 +1188,13 @@ function mkObs(th,z,lane,dist){
   // tutorial band: nothing taller than the weakest pull can clear (apex at power 0.35 = 1.31m)
   var low=(dist<260)||OBS_N<4;
   OBS_N++;
-  if(t<0.42)return {t:'ac',lane:lane,z:z,w:1.5,h:(low?0.88:1.05)+hAdd,d:1.4,col:[204,72,60]};
+  if(t<0.42)return {t:'ac',lane:lane,z:z,w:1.5,h:(low?0.82:0.95)+hAdd,d:1.4,col:[204,72,60]};
   // clearance window = time above the obstacle height minus the time to cross its depth.
   // At h=1.95 the tank left ~140ms at 12 m/s (apex 2.31m over G=36): under human reaction.
   // 1.6m and a 1.2m depth bring it to ~300ms at every speed.
   if(t<0.72)return low?{t:'ac',lane:lane,z:z,w:1.5,h:0.88+hAdd,d:1.4,col:[204,72,60]}
-                       :{t:'tank',lane:lane,z:z,w:1.7,h:1.6+hAdd,d:1.2,col:[46,112,192]};
-  return {t:'dish',lane:lane,z:z,w:1.3,h:(low?0.88:1.05)+hAdd,d:1.3,col:[56,158,92]};
+                       :{t:'tank',lane:lane,z:z,w:1.7,h:1.45+hAdd,d:1.2,col:[46,112,192]};
+  return {t:'dish',lane:lane,z:z,w:1.3,h:(low?0.82:0.95)+hAdd,d:1.3,col:[56,158,92]};
 }
 
 /* ---------- generation ---------- */
@@ -1212,9 +1212,9 @@ function ensureWorld(dist){
     var range=jumpRange(v,JUMP_MAX);
     // difficulty curve: ratio of gap to available jump range, by distance
     var t=Math.max(0,Math.min(1,(dist-200)/600));      // 0 at 200m, 1 at 800m
-    var rHi=0.50+(0.78-0.50)*t;                        // top of the band
-    var rLo=0.40+(0.70-0.40)*t;                        // bottom of the band
-    var gapMax=Math.max(2.2,range*Math.min(rHi*th.gapMul,0.78)*(1-climb*0.34));
+    var rHi=0.48+(0.72-0.48)*t;                        // top of the band
+    var rLo=0.38+(0.64-0.38)*t;                        // bottom of the band
+    var gapMax=Math.max(2.2,range*Math.min(rHi*th.gapMul,0.72)*(1-climb*0.34));
     var gapMin=Math.min(gapMax,Math.max(2.0,range*rLo*(1-climb*0.34)));
     // the first 200 m are a classroom: flat roofs, short gaps, nothing to hit. A new player has
     // to be able to clear every edge with an ordinary tap before the game starts asking for more.
@@ -1280,7 +1280,7 @@ function drawPlatform(p,th){
   // no module, no grid: the screed is one slab, and what breaks it up is large-scale patch tone
   // (3-8 m, hashed per building) plus repairs, tar, dust and cracks. Nothing here repeats at a
   // unit scale, because a repeating module is the thing that reads as a bathroom floor.
-  var conc=mix3([112,108,99],warm,0.50);              // warm grey concrete, ~0x8a8579 after the theme tint
+  var conc=mix3([132,106,82],warm,0.62); // r327 warmer slab, not grey              // warm grey concrete, ~0x8a8579 after the theme tint
   // ---- one write, not six ----
   // The slab used to be drawn, then 11 patch plates over it, then tar seams, water stains with their
   // rims, 46 grit plates, joints and repairs: five or six passes over the same pixels, every frame,
@@ -1301,9 +1301,9 @@ function drawPlatform(p,th){
     for(var gzi=0;gzi<gz;gzi++){
       var az=p.z1+(p.z0-p.z1)*gzi/gz, bz=p.z1+(p.z0-p.z1)*(gzi+1)/gz;
       var hv=h32(p.bi*977+gxi*31+gzi*131);
-      var fine=0.965+((hv%1000)/1000)*0.07;                      // per-cell grain, +-3.5%: reads as concrete, not tiles
+      var fine=0.94+((hv%1000)/1000)*0.12;                      // per-cell grain, +-3.5%: reads as concrete, not tiles
       var big=((h32(p.bi*401+(((gxi/7)|0)*7+((gzi/7)|0)*13))%1000)/1000);
-      var tone=fine*(0.95+big*0.11);                             // 3-4 m patch tone under the grain
+      var tone=fine*(0.92+big*0.16);                             // 3-4 m patch tone under the grain
       var mx=(ax+bx)*0.5, mz=(az+bz)*0.5;
       for(var wi2=0;wi2<2;wi2++){
         var dx=mx-wxs[wi2], dz=mz-wzs[wi2], dd=Math.sqrt(dx*dx+dz*dz), wr=wrs[wi2];
@@ -1341,6 +1341,11 @@ function drawPlatform(p,th){
       if(pseg===2)continue;                                  // the worn gap
       plate(plx-0.07,plx+0.07,a0,a1,p.y+0.005,[214,208,186],1.0);
     }
+  }
+  // r327 lane guides: dashed warm lines between lanes give speed + lane readability
+  for(var lgx=-1;lgx<=1;lgx+=2)for(var lgs=0;lgs<8;lgs++){
+    var lz0=p.z1+1.2+(p.len-2.4)*lgs/8;
+    plate(lgx*1.18-0.055,lgx*1.18+0.055,lz0,lz0+(p.len-2.4)/16,p.y+0.009,[250,226,170],1.0);
   }
   // a drain: a dark square with a rim, at the low corner
   var drx=(rsh&2)?x1-1.0:x0+1.0, drz=p.z1+0.9;
@@ -1485,7 +1490,8 @@ function drawPlatform(p,th){
   box(0,p.y+0.10,p.z0-0.12,x1-x0,0.2,0.24,th.floor[1],0.85);
   // ---- gap readability: lit top edge lines so an edge never looks like the void ----
   plate(x0,x1,p.z0-0.26,p.z0-0.02,p.y+0.205,[210,206,198],1.0);
-  plate(x0,x1,p.z1+0.02,p.z1+0.24,p.y+0.405,[210,206,198],1.0);
+  plate(x0,x1,p.z1+0.02,p.z1+0.24,p.y+0.405,[255,214,92],1.0);
+  for(var gst=0;gst<6;gst++){var gx0=x0+(x1-x0)*gst/6;plate(gx0,gx0+(x1-x0)/12,p.z1+0.30,p.z1+0.72,p.y+0.012,gst%2?[246,240,220]:[232,84,48],1.0);} // r327 edge chevrons
   // props
   for(var q=0;q<p.props.length;q++){
     var pr=p.props[q];
@@ -1606,6 +1612,9 @@ function drawPlatform(p,th){
   // obstacles
   for(var o=0;o<p.obs.length;o++){
     var ob=p.obs[o];
+    // r327 warning paint: striped pad on the approach side so the decision is visible early
+    var wx=ob.lane<0?0:LANES[ob.lane], ww=ob.lane<0?7.2:2.0;
+    for(var wst=0;wst<3;wst++)plate(wx-ww/2,wx+ww/2,ob.z+0.9+wst*0.85,ob.z+1.35+wst*0.85,p.y+0.014,wst%2?[246,240,220]:[232,84,48],1.0);
     if(ob.t==='bar'){
       box(0,p.y+1.62,ob.z,ob.w,0.16,0.16,[120,120,128],1.0);
       for(var s=0;s<5;s++)box(-3.6+s*1.8,p.y+1.45,ob.z,1.1,0.5,0.06,ob.col,1.1);
@@ -1617,7 +1626,7 @@ function drawPlatform(p,th){
       for(var k2=0;k2<4;k2++)box(-2.7+k2*1.8,p.y+ob.h/2,ob.z,1.7,ob.h,ob.d,cc2[k2%2],1.0);
     }else if(ob.t==='tank'){
       cyl(LANES[ob.lane],p.y,ob.z,0.82,1.9,8,ob.col,1.0);
-      box(LANES[ob.lane],p.y+1.92,ob.z,0.9,0.1,0.9,[90,94,104],1.0);
+      box(LANES[ob.lane],p.y+1.92,ob.z,0.9,0.1,0.9,[255,196,64],1.0);
     }else if(ob.t==='dish'){ // satellite dish: grey post + a light tilted plate
       box(LANES[ob.lane],p.y+0.26,ob.z,0.22,0.52,0.22,[104,108,116],1.0);
       rbox(LANES[ob.lane],p.y+0.66,ob.z,1.05,0.12,1.05,-0.62,0,[208,210,212],1);
@@ -2093,8 +2102,8 @@ var P={lane:1,x:0,y:0,vy:0,z:0,dist:0,grounded:true,jumps:0,slide:0,alive:true,
 var CAM={x:0,y:4,z:8,shake:0,shakeT:0,fov:1.02};
 var PARTS=[];
 var MILE=[100,250,500,1000,2000];   // milestones a run can hit, in order
-var COYOTE=0.10;      // walking off a ledge still counts as standing on it this long
-var JUMP_BUFFER=0.12; // a tap this long before landing still jumps when you land
+var COYOTE=0.14;      // walking off a ledge still counts as standing on it this long
+var JUMP_BUFFER=0.16; // a tap this long before landing still jumps when you land
 var SAVE={money:0,gems:0,best:0,up:{spd:0,dj:0,mag:0,sh:0},sound:true};
 
 function upVal(k){return SAVE.up[k]||0;}
@@ -2103,7 +2112,7 @@ function speedMul(){return 1+0.055*upVal('spd');}
 
 function resetPlayer(){
   P.lane=1;P.x=0;P.y=0;P.vy=0;P.z=0;P.dist=0;P.grounded=true;P.jumps=0;P.slide=0;P.impossible=0;
-  P.alive=true;P.phase=0;P.shield=upVal('sh')>0?upVal('sh'):0;P.falling=false;P.ledgeUsed=0;
+  P.alive=true;P.stumbleUsed=0;P.invuln=0;P.phase=0;P.shield=upVal('sh')>0?upVal('sh'):0;P.falling=false;P.ledgeUsed=0;
   P.usedRevive=false;
   GAME_T=0;
   if(typeof TAUGHT!=='undefined')TAUGHT={};   // a new run teaches again, once per mechanic
@@ -2149,7 +2158,7 @@ function doJump(power){
 }
 function doSlide(){
   if(!P.alive)return;
-  if(P.grounded){P.slide=0.8;P.wantSlide=false;}
+  if(P.grounded){P.slide=0.95;P.wantSlide=false;}
   else{P.vy=Math.min(P.vy,-2);P.wantSlide=true;}
 }
 function moveLane(d){
@@ -2235,7 +2244,7 @@ function updatePlayer(dt){
   P.z-=v*dt;
   P.dist=Math.max(0,-P.z+0);
   var tx=LANES[P.lane];
-  P.x+=(tx-P.x)*Math.min(1,dt*16);
+  P.x+=(tx-P.x)*Math.min(1,dt*20); // r327 snappier lane change
   if(Math.abs(tx-P.x)<0.02)P.x=tx;
   // vertical
   var plat=platformAt(P.x,P.z);
@@ -2255,7 +2264,7 @@ function updatePlayer(dt){
     // spent them all while learning has none left. Measured: two was not enough for a player who
     // jumps early at every gap (3 of 5 runs passed 200 m), three takes all five past it, and a
     // player who lands their jumps never triggers one at all.
-    var grabLeft=(P.dist<200)?(3-(P.ledgeUsed||0)):(1-(P.ledgeUsed||0));
+    var grabLeft=(P.dist<240)?(3-(P.ledgeUsed||0)):(2-(P.ledgeUsed||0)); // r327 two saves
     if(grabLeft>0&&P.vy<0){
       var nx=roofAfter(P.z);
       if(nx){
@@ -2273,7 +2282,7 @@ function updatePlayer(dt){
     var p2=platformAt(P.x,P.z);
     if(p2&&P.vy<=0&&P.y<=p2.y+0.02&&P.y>p2.y-0.9){
       P.y=p2.y;P.grounded=true;P.jumps=0;P.vy=0;P.lastY=P.y;CAM.goodY=P.y+6.2;CAM.goodZ=P.z+10.4;CAM.goodX=CAM.x;CAM.goodTY=P.y+3.0;CAM.goodTZ=P.z-16.0;
-      if(P.wantSlide){P.slide=0.8;P.wantSlide=false;}
+      if(P.wantSlide){P.slide=0.95;P.wantSlide=false;}
       // a tap that landed just before touchdown is used on the frame you land
       if(P.jumpBuf>0){var bp=P.bufPower;P.jumpBuf=0;doJump(bp);}
       CAM.shake=Math.min(1,0.35+0.5*Math.min(1,P.vy*-0.05+0.2));CAM.shakeT=0.18;
@@ -2284,8 +2293,9 @@ function updatePlayer(dt){
   if(P.grounded&&P.jumpBuf>0){var bp2=P.bufPower;P.jumpBuf=0;doJump(bp2);}
   if(P.y<(P.lastY!==undefined?P.lastY-7.5:-30)||P.y<-30){die('سقطت');return;}
   if(P.slide>0){P.slide-=dt;if(P.slide<0)P.slide=0;}
+  if(P.invuln>0)P.invuln-=dt;
   // obstacles
-  var hb=playerH(),pb=0.42;
+  var hb=playerH(),pb=0.34;
   for(var i=0;i<W.plats.length;i++){
     var pp=W.plats[i];
     if(pp.z1>P.z+3||pp.z0<P.z-3)continue;
@@ -2295,11 +2305,11 @@ function updatePlayer(dt){
       var ow=ob.t==='bar'?ob.w:(ob.w||1.2);
       var od=ob.d||1.2;
       if(Math.abs(P.z-ob.z)>od/2+pb)continue;
-      if(ob.lane>=0&&Math.abs(P.x-ox)>ow/2+0.36)continue;
+      if(ob.lane>=0&&Math.abs(P.x-ox)>ow/2+0.30)continue;
       if(ob.t==='bar'){
         if(P.y+hb>pp.y+ob.yb&&P.y<pp.y+ob.yt){hit(ob);return;}
       }else{
-        if(P.y<pp.y+ob.h-0.06){hit(ob);return;}
+        if(P.y<pp.y+ob.h-0.14){hit(ob);return;}
       }
     }
   }
@@ -2353,6 +2363,11 @@ function updatePlayer(dt){
   }
 }
 function hit(ob){
+  if(P.invuln>0)return;
+  // r327 one stumble per run: a single misread warns instead of ending the run
+  if(!P.stumbleUsed){P.stumbleUsed=1;P.invuln=1.4;CAM.shake=0.9;CAM.shakeT=0.35;
+    P.vy=6.5;P.grounded=false;combo('تعثرت! دي فرصتك التانية');try{sShield();}catch(e){}
+    try{spark(P.x,P.y+0.9,P.z,[255,196,64],14);}catch(e){} return;}
   P.hitInfo={t:ob.t,z:Math.round(ob.z*10)/10,lane:ob.lane,h:ob.h||ob.yb,py:Math.round(P.y*100)/100,pz:Math.round(P.z*10)/10};
   if(P.shield>0){
     P.shield--;CAM.shake=1;CAM.shakeT=0.3;sShield();spark(P.x,P.y+0.9,P.z,[120,220,255],14);
@@ -2591,7 +2606,7 @@ function updateCamera(dt){
     return;
   }
   var falling=(CAM.goodY!==undefined&&P.y<CAM.goodY-5);
-  var tx=P.x*0.4+1.7, ty=P.y+4.4, tz=P.z+9.9;   // lower eye: the roof edge must cut the frame, not the floor fill it
+  var tx=P.x*0.4+1.25, ty=P.y+3.7, tz=P.z+8.6; // r327 closer chase: runner bigger, less empty slab   // lower eye: the roof edge must cut the frame, not the floor fill it
   if(falling){
     tx=P.x*0.72+0.35;
     ty=Math.min(CAM.goodY-0.6,P.y+4.2);
@@ -2742,7 +2757,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0,LASTFRAME_T=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r322 · 10:39';
+var BUILD='r327 · نسخة محسّنة';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -3172,7 +3187,7 @@ function render(){
   var shake=CAM.shake*0.28;
   var sx=(vrnd()-0.5)*shake,sy=(vrnd()-0.5)*shake;
   var ex=CAM.x+sx,ey=CAM.y+sy,ez=CAM.z;
-  var tx=P.x*0.24+0.9,ty=P.y+1.9,tz=P.z-11.0;   // flatter look: less floor, more building face across the gap
+  var tx=P.x*0.24+0.7,ty=P.y+1.55,tz=P.z-10.0;   // flatter look: less floor, more building face across the gap
   if(window.__CLOSE){tx=P.x*0.9;ty=P.y+1.05;tz=P.z-1.6;}
   if(!P.alive&&CAM.deathY!==undefined){tx=(CAM.deathTX!==undefined)?CAM.deathTX:CAM.deathX;ty=(CAM.deathTY!==undefined)?CAM.deathTY:CAM.deathY-6;tz=(CAM.deathTZ!==undefined)?CAM.deathTZ:CAM.deathZ-16;}
   else if(CAM.goodY!==undefined&&P.y<CAM.goodY-6){ty=P.y+1.6;tz=P.z-2.0;}
@@ -3477,14 +3492,14 @@ function physStep(s,dt,v,obs){
   }
   if(s.slide>0)s.slide-=dt;
   if(s.y<-14)return 'fall';
-  var hb=s.slide>0?0.85:1.6,pb=0.42;
+  var hb=s.slide>0?0.85:1.6,pb=0.34;
   for(var i=0;i<obs.length;i++){
     var ob=obs[i];
     var ox=ob.lane<0?0:LANES[ob.lane];
     if(Math.abs(s.z-ob.z)>ob.d/2+pb)continue;
     if(ob.lane>=0&&Math.abs(s.x-ox)>ob.w/2+0.36)continue;
     if(ob.t==='bar'){if(s.y+hb>ob.py+ob.yb&&s.y<ob.py+ob.yt)return 'hit';}
-    else if(s.y<ob.py+ob.h-0.06)return 'hit';
+    else if(s.y<ob.py+ob.h-0.14)return 'hit';
   }
   return null;
 }
@@ -3942,9 +3957,9 @@ function threeInit(){
   var cam=new THREE.PerspectiveCamera(CAM.fov*57.29577951308232,1,0.1,240);
 
   // sky bounce from above, roof bounce from below: no face is ever pure black
-  sc.add(new THREE.HemisphereLight(0xffffff,0x8a8070,0.85));
+  sc.add(new THREE.HemisphereLight(0xfff2dd,0x7a5c44,1.15)); // r327 warm bounce, no black figure
 
-  var sun=new THREE.DirectionalLight(0xfff4e2,0.55);
+  var sun=new THREE.DirectionalLight(0xffdfae,0.95);
   sun.castShadow=true;
   sun.shadow.mapSize.set(1024,1024);
   var oc=sun.shadow.camera;
@@ -4181,8 +4196,8 @@ function charKit(o,m){
       '  float wShort=smoothstep(0.300,0.352,hk)*(1.0-smoothstep(0.486,0.524,hk));\n'+
       '  float wTop=smoothstep(0.486,0.524,hk)*(1.0-smoothstep(0.836,0.872,hk));\n'+
       '  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.96,0.95,0.92),wShoe*0.90);\n'+
-      '  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.90,0.87,0.78),wShort*0.86);\n'+
-      '  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.045,0.31,0.35),wTop*0.88);');
+      '  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.07,0.13,0.36),wShort*0.90);\n'+
+      '  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.98,0.40,0.08),wTop*0.92);');
   };
   m.needsUpdate=true;
 }
