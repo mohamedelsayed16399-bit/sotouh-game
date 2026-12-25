@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#1b1030">
+<link rel="icon" type="image/png" href="assets/icon-56.png">
 <title>سطوح — جري على أسطح القاهرة</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
@@ -183,7 +184,7 @@ h1{font-size:44px;font-weight:900;color:#ffe9a8;letter-spacing:2px;
 </style>
 </head>
 <body>
-<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="r328">r328 · إيدين ووقوع</div>
+<div id="build" style="position:fixed;left:6px;bottom:2px;font:13px/1.2 monospace;color:rgba(255,255,255,.92);background:rgba(8,6,18,.6);padding:1px 5px;border-radius:5px;pointer-events:none;z-index:50" data-stamp="r329">r329 · إيدين ووقوع</div>
 <div id="wrap">
   <canvas id="cv"></canvas>
   <div class="ui">
@@ -211,7 +212,7 @@ h1{font-size:44px;font-weight:900;color:#ffe9a8;letter-spacing:2px;
 
     <div class="screen" id="menu">
       <h1>سطوح</h1>
-      <div class="sub">✨ نسخة محسّنة r328 — حركة إيدين طبيعية ووقوع حقيقي<br>اجري على أسطح القاهرة.<br>لمّ الفلوس، اقفز الفراغات، وابعد عن العوائق.<br>اسحب فوق تنط، تحت تتزحلق، يمين وشمال تغيّر الحارة.</div>
+      <div class="sub">✨ نسخة r329 — حركة إيدين طبيعية ووقوع حقيقي<br>اجري على أسطح القاهرة.<br>لمّ الفلوس، اقفز الفراغات، وابعد عن العوائق.<br>اسحب فوق تنط، تحت تتزحلق، يمين وشمال تغيّر الحارة.</div>
       <div class="sub" id="mBadSave" style="display:none;color:#ffd08a"></div>
       <div class="sub" id="mNoSave" style="display:none;color:#ffb4a2">المتصفح مش بيسمح بالحفظ هنا — نتيجتك وفلوسك هتضيع لما تقفل الصفحة. افتح اللينك في كروم عادي عشان تتحفظ.</div>
       <div class="stats">
@@ -322,13 +323,13 @@ function rebuildGL(){
 var VS=[
 'attribute vec3 aPos;attribute vec3 aCol;attribute float aA;attribute vec2 aUv;attribute vec3 aNrm;',
 'uniform mat4 uMVP;uniform vec3 uCam;uniform float uFogS;uniform float uFogE;',
-'varying vec3 vCol;varying float vFog;varying float vA;varying vec2 vUv;varying vec3 vN;',
-'void main(){gl_Position=uMVP*vec4(aPos,1.0);vCol=aCol;vA=aA;vUv=aUv;vN=aNrm;',
+'varying vec3 vCol;varying float vFog;varying float vA;varying vec2 vUv;varying vec3 vN;varying vec3 vWp;',
+'void main(){gl_Position=uMVP*vec4(aPos,1.0);vCol=aCol;vA=aA;vUv=aUv;vN=aNrm;vWp=aPos;',
 'float d=length(aPos-uCam);vFog=clamp((d-uFogS)/(uFogE-uFogS),0.0,1.0);}'
 ].join('\n');
 var FS=[
 'precision mediump float;',
-'varying vec3 vCol;varying float vFog;varying float vA;varying vec2 vUv;varying vec3 vN;',
+'varying vec3 vCol;varying float vFog;varying float vA;varying vec2 vUv;varying vec3 vN;varying vec3 vWp;',
 'uniform vec3 uFogCol;uniform float uTint;uniform sampler2D uTex;uniform sampler2D uNrm;',
 'uniform float uTexOn;uniform float uLite;uniform vec3 uLight;uniform vec2 uRes;',
 'void main(){',
@@ -336,8 +337,8 @@ var FS=[
 'float shade=1.0;',
 'if(uTexOn>0.5){',
 '  vec3 tex=texture2D(uTex,vUv).rgb;',
-'  base*=mix(vec3(1.0),tex*1.42,0.72);',                        // the atlas adds surface, not tone
-'  base=mix(vec3(dot(base,vec3(0.299,0.587,0.114))),base,1.18);',  // saturation restore: a red building stays red
+'  base*=mix(vec3(1.0),tex*1.52,0.86);',                        // the atlas adds surface, not tone
+'  base=mix(vec3(dot(base,vec3(0.299,0.587,0.114))),base,1.30);',  // saturation restore: a red building stays red
 '  if(uLite<0.5){',
 '  vec3 n=normalize(vN);',
 '  vec3 t=normalize(abs(n.y)>0.5?vec3(1.0,0.0,0.0):vec3(0.0,1.0,0.0));',
@@ -347,6 +348,17 @@ var FS=[
 '  float d=dot(N,normalize(uLight));',
 '  shade=0.84+0.30*max(d,0.0);',                        // detail light: centred near 1, so nothing goes black
 '  }',
+'}',
+'// r328 surface scale: roof pavers + wall floor-bands, faded out with fog so distance never shimmers',
+'float surfFade=1.0-vFog;',
+'if(abs(vN.y)>0.7){',
+'  vec2 pg=abs(fract(vWp.xz/1.7)-0.5);',
+'  float line=smoothstep(0.44,0.5,max(pg.x,pg.y));',
+'  float checker=mod(floor(vWp.x/3.4)+floor(vWp.z/3.4),2.0);',
+'  base*=1.0-(0.075*line+0.022*checker)*surfFade;',
+'}else if(abs(vN.y)<0.35){',
+'  float fb=abs(fract(vWp.y/2.9)-0.5);',
+'  base*=1.0-0.08*smoothstep(0.42,0.5,fb)*surfFade;',
 '}',
 'vec3 c=mix(base*shade,uFogCol*0.0039215686,vFog*0.82);',
 'c=c*(1.0+c*0.34)/(1.0+c*0.52);',                        // gentle filmic tone map: highlights stop clipping
@@ -362,12 +374,12 @@ var SUN_GLSL=[
 'vec3 sunAdd(vec3 c,vec3 sun,vec2 p,float s,float aspect,float a){',
 ' if(a<=0.001)return c;',
 ' float d=length(vec2((vUv.x-p.x)*aspect,vUv.y-p.y));',
-' float g=exp(-d*d*5.0/max(s,0.001))*0.28;',
+' float g=exp(-d*d*5.0/max(s,0.001))*0.46;',
 ' float wide=exp(-d*d/(0.52*0.52)*1.9);',
 ' float sb=max(max(c.r,c.g),c.b);float sk=clamp(1.18-sb,0.28,1.0);',
 ' vec3 o=sun*g*sk;',
 ' o+=sun*wide*0.52*sk;',
-' o+=vec3(1.0,0.97,0.88)*smoothstep(s*0.60,s*0.14,d)*0.60*sk;',
+' o+=vec3(1.0,0.97,0.88)*smoothstep(s*0.60,s*0.14,d)*0.90*sk;',
 ' o+=sun*smoothstep(s*0.9,s*0.55,d)*0.45*sk;',
 ' return c+o*a;}'].join('\n');
 var SKY_FS=[
@@ -375,6 +387,8 @@ var SKY_FS=[
 'uniform vec3 uTop;uniform vec3 uHor;uniform vec3 uSunC;uniform vec2 uSunP;uniform float uSunS;',
 'uniform float uSunA;uniform float uStars;uniform float uTime;uniform float uAspect;',
 'float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}',
+'float vnoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);',
+' return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}',
 SUN_GLSL,
 'void main(){',
 'vec3 hor=uHor*0.0039215686;vec3 top=uTop*0.0039215686;vec3 sun=uSunC*0.0039215686;',
@@ -388,8 +402,11 @@ SUN_GLSL,
 'c+=hor*0.13*exp(-y*6.5);',
 // high thin cloud: a soft band broken into cells, only in the upper half, never over the sun disc
 'float cb=exp(-pow((y-0.66)*3.4,2.0));',
-'float cn=hash(vec2(floor(vUv.x*22.0),floor(y*34.0)));',
-'c+=vec3(0.030,0.028,0.025)*cb*(0.25+0.75*cn);',
+'float cn=vnoise(vec2(vUv.x*9.0,y*16.0))*0.65+vnoise(vec2(vUv.x*23.0,y*38.0))*0.35;',
+'float cn2=vnoise(vec2(vUv.x*6.0+7.0,y*11.0))*0.65+vnoise(vec2(vUv.x*15.0,y*26.0))*0.35;',
+'c+=vec3(0.13,0.055,0.03)*cb*smoothstep(0.35,0.85,cn);',
+'c+=vec3(0.16,0.07,0.035)*exp(-pow((y-0.40)*4.6,2.0))*smoothstep(0.35,0.85,cn2);',
+'c-=vec3(0.04,0.025,0.05)*exp(-pow((y-0.82)*5.0,2.0))*smoothstep(0.4,0.9,cn2);',
 'c*=mix(1.0,0.94,y);',
 'c=sunAdd(c,sun,uSunP,uSunS,uAspect,uSunA);',
 'if(uStars>0.5){vec2 gq=floor(vUv*vec2(150.0,190.0));float h=hash(gq);',
@@ -945,7 +962,7 @@ var THEMES=[ {name:'مغرب',
   /* اللقطة اللي اللعبة بتفتح عليها. ضهر كان سماه ضهر وفعلًا كان نهار أزرق فاتح،
      والقاهرة من فوق في الساعة دي هي أحلى حاجة فيها: شمس واطية، أفق برتقالي،
      وأزرق غامق فوق. الظل بيطول والسطح بياخد ضوء جانبي دافي. */
-  skyTop:[18,42,110],skyHor:[255,178,92],sunCol:[255,148,64],sunX:0.30,sunY:0.60,sunSize:0.052,stars:0,
+  skyTop:[22,52,132],skyHor:[255,164,82],sunCol:[255,146,58],sunX:0.30,sunY:0.62,sunSize:0.072,stars:0,
   fogCol:[230,176,134],fogS:120,fogE:300,
   floor:[[196,158,118],[214,178,134],[172,134,104]],
   wall:[[238,204,148],[222,182,96],[196,96,58],[64,170,160],[240,232,214],[168,98,66],[214,176,132],[216,118,84]],
@@ -1218,7 +1235,7 @@ function ensureWorld(dist){
     var gapMin=Math.min(gapMax,Math.max(2.0,range*rLo*(1-climb*0.34)));
     // the first 200 m are a classroom: flat roofs, short gaps, nothing to hit. A new player has
     // to be able to clear every edge with an ordinary tap before the game starts asking for more.
-    if(dist<200){y=last.y;climb=0;gapMax=Math.min(gapMax,range*0.20);gapMin=Math.min(gapMax,Math.max(1.2,range*0.15));} // r328: a gap you must jump, not stroll across
+    if(dist<200){y=last.y;climb=0;gapMax=Math.min(gapMax,range*0.20);gapMin=Math.min(gapMax,Math.max(1.2,range*0.15));}
     var gap=rr(gapMin,gapMax);
     W.plats.push(mkPlatform(last.z1-gap,y,dist));
     validPair(last,W.plats[W.plats.length-1]);
@@ -2139,7 +2156,7 @@ function playerH(){return P.slide>0?0.85:1.6;}
 
 function doJump(power){
   if(!P.alive)return;
-  P.tapT=GAME_T; // r328: a tap is intent; saves below require it, walking off has none
+  P.tapT=GAME_T; // r329: a tap is intent; saves below require it, walking off has none
   gestureDone('v');
   if(typeof TAUGHT!=='undefined')TAUGHT.jump=1;   // once they jump, the edge stops explaining itself
   if(window.__LOGJUMPS)JUMPLOG.push({d:Math.round(P.dist),p:Math.round(power*100)/100,g:P.grounded?1:0});
@@ -2252,7 +2269,7 @@ function updatePlayer(dt){
   var groundY=plat?plat.y:null;
   if(P.grounded){
     if(groundY===null||Math.abs(P.y-groundY)>0.6){
-      P.grounded=false;P.vy=Math.min(P.vy,-2.6); // r328: stepping off drops
+      P.grounded=false;P.vy=Math.min(P.vy,-2.6); // r329: stepping off an edge drops
     }else{P.y=groundY;CAM.goodY=P.y+6.2;CAM.goodZ=P.z+10.4;CAM.goodX=CAM.x;CAM.goodTY=P.y+3.0;CAM.goodTZ=P.z-16.0;}
   }
   if(!P.grounded){
@@ -2265,8 +2282,8 @@ function updatePlayer(dt){
     // spent them all while learning has none left. Measured: two was not enough for a player who
     // jumps early at every gap (3 of 5 runs passed 200 m), three takes all five past it, and a
     // player who lands their jumps never triggers one at all.
-    var grabLeft=(P.dist<240)?(3-(P.ledgeUsed||0)):(2-(P.ledgeUsed||0)); // r328: saves only for real jumps
-    if(grabLeft>0&&P.vy<0&&(P.jumps>0||(P.tapT!==undefined&&GAME_T-P.tapT<1.4))){ // r328: only a jump (or late tap) just short; walking off falls
+    var grabLeft=(P.dist<240)?(3-(P.ledgeUsed||0)):(2-(P.ledgeUsed||0)); // r327 two saves
+    if(grabLeft>0&&P.vy<0&&(P.jumps>0||(P.tapT!==undefined&&GAME_T-P.tapT<1.4))){ // r329: only a jump/late tap just short; walking off falls
       var nx=roofAfter(P.z);
       if(nx){
         var ahead=nx.z0-P.z;                       // metres to the far roof's near edge
@@ -2281,7 +2298,7 @@ function updatePlayer(dt){
       }
     }
     var p2=platformAt(P.x,P.z);
-    if(p2&&P.vy<=0&&P.y<=p2.y+0.02&&P.y>p2.y-((P.jumps>0||(P.tapT!==undefined&&GAME_T-P.tapT<1.4))?0.9:0.35)){ // r328: a real jump may land low; walking off may not
+    if(p2&&P.vy<=0&&P.y<=p2.y+0.02&&P.y>p2.y-((P.jumps>0||(P.tapT!==undefined&&GAME_T-P.tapT<1.4))?0.9:0.35)){ // r329: real jump may land low; walking off may not
       P.y=p2.y;P.grounded=true;P.jumps=0;P.vy=0;P.lastY=P.y;CAM.goodY=P.y+6.2;CAM.goodZ=P.z+10.4;CAM.goodX=CAM.x;CAM.goodTY=P.y+3.0;CAM.goodTZ=P.z-16.0;
       if(P.wantSlide){P.slide=0.95;P.wantSlide=false;}
       // a tap that landed just before touchdown is used on the frame you land
@@ -2758,7 +2775,7 @@ var el=function(id){return document.getElementById(id);};
 var vpW=360,vpH=800;
 var moneyFlashT=0,comboT=0,hintT=0,recT=0,LASTFRAME_T=0;
 var FPS={n:0,t:0,min:999,sum:0,last:0};
-var BUILD='r328 · إيدين ووقوع';
+var BUILD='r329 · إيدين ووقوع';
 
 // a write cut in half still holds readable fields: close the brackets and keep them,
 // and if that fails, pull the plain numbers out one by one. Deleting first loses real coins.
@@ -4185,20 +4202,48 @@ function charKit(o,m){
   m.userData.kit=1;
   var bb=new THREE.Box3().setFromBufferAttribute(o.geometry.attributes.position);
   var y0=bb.min.y, yh=Math.max(0.001,bb.max.y-bb.min.y);
+  var x0=bb.min.x,xw=Math.max(0.001,bb.max.x-bb.min.x),z0=bb.min.z,zw=Math.max(0.001,bb.max.z-bb.min.z);
   m.onBeforeCompile=function(sh){
     sh.uniforms.uK0={value:y0};sh.uniforms.uK1={value:yh};
-    sh.vertexShader='varying float vKy;\n'+sh.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\n  vKy=position.y;');
-    sh.fragmentShader='varying float vKy;\nuniform float uK0;\nuniform float uK1;\n'+sh.fragmentShader.replace(
+    sh.uniforms.uKx={value:x0};sh.uniforms.uKw={value:xw};
+    sh.uniforms.uKz={value:z0};sh.uniforms.uKzw={value:zw};
+    sh.vertexShader='varying vec3 vKp;\n'+sh.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n  vKp=position;');
+    sh.fragmentShader=('varying vec3 vKp;\nuniform float uK0;uniform float uK1;'+
+      'uniform float uKx;uniform float uKw;uniform float uKz;uniform float uKzw;\n')+sh.fragmentShader.replace(
       '#include <color_fragment>',
       '#include <color_fragment>\n'+
-      '  float hk=clamp((vKy-uK0)/max(0.001,uK1),0.0,1.0);\n'+
+      // r328 kit: the chase camera reads the BACK, so the back carries the design —
+      // white bib patch, chest stripe, navy side panels and sleeves, striped shorts,
+      // white socks, orange-soled shoes. Bind-pose bands, no extra draw calls.
+      '  float hk=clamp((vKp.y-uK0)/max(0.001,uK1),0.0,1.0);\n'+
+      '  float nx=abs((vKp.x-uKx)/max(0.001,uKw)-0.5)*2.0;\n'+
+      '  float nz=(vKp.z-uKz)/max(0.001,uKzw);\n'+
       '  float wShoe=1.0-smoothstep(0.030,0.062,hk);\n'+
+      '  float wSock=smoothstep(0.055,0.075,hk)*(1.0-smoothstep(0.105,0.130,hk));\n'+
       '  float wShort=smoothstep(0.300,0.352,hk)*(1.0-smoothstep(0.486,0.524,hk));\n'+
       '  float wTop=smoothstep(0.486,0.524,hk)*(1.0-smoothstep(0.836,0.872,hk));\n'+
-      '  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.96,0.95,0.92),wShoe*0.90);\n'+
-      '  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.07,0.13,0.36),wShort*0.90);\n'+
-      '  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.98,0.40,0.08),wTop*0.92);');
+      '  vec3 topC=mix(vec3(0.92,0.34,0.06),vec3(1.0,0.52,0.12),smoothstep(0.50,0.85,hk));\n'+
+      '  diffuseColor.rgb=mix(diffuseColor.rgb,topC,wTop*0.94);\n'+
+      '  float wPanel=wTop*smoothstep(0.42,0.62,nx);\n'+
+      '  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.06,0.11,0.32),wPanel*0.85);\n'+
+      '  float wStripe=wTop*smoothstep(0.640,0.660,hk)*(1.0-smoothstep(0.700,0.720,hk))*(1.0-smoothstep(0.55,0.75,nx));\n'+
+      '  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.98,0.97,0.94),wStripe*0.95);\n'+
+      '  float wBib=wTop*(1.0-smoothstep(0.16,0.22,nx))*smoothstep(0.720,0.740,hk)*(1.0-smoothstep(0.810,0.830,hk))*smoothstep(0.30,0.18,nz);\n'+
+      '  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.97,0.96,0.92),wBib*0.96);\n'+
+      '  float wBibIn=wBib*(1.0-smoothstep(0.07,0.11,nx))*smoothstep(0.745,0.760,hk)*(1.0-smoothstep(0.790,0.805,hk));\n'+
+      '  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.06,0.11,0.32),wBibIn*0.95);\n'+
+      '  float wSleeve=smoothstep(0.775,0.800,hk)*(1.0-smoothstep(0.840,0.870,hk))*smoothstep(0.58,0.72,nx);\n'+
+      '  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.06,0.11,0.32),wSleeve*0.90);\n'+
+      '  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.07,0.13,0.36),wShort*0.92);\n'+
+      '  float wShortStripe=wShort*smoothstep(0.30,0.40,nx)*(1.0-smoothstep(0.52,0.62,nx));\n'+
+      '  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.98,0.97,0.94),wShortStripe*0.90);\n'+
+      '  float wHem=wShort*(1.0-smoothstep(0.330,0.355,hk));\n'+
+      '  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.0,0.52,0.12),wHem*0.85);\n'+
+      '  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.97,0.96,0.93),wSock*0.92);\n'+
+      '  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.96,0.95,0.92),wShoe*0.92);\n'+
+      '  float wSole=1.0-smoothstep(0.012,0.028,hk);\n'+
+      '  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.0,0.45,0.08),wSole*0.95);');
   };
   m.needsUpdate=true;
 }
@@ -4339,6 +4384,13 @@ function charTick(dt){
   var g=CHAR.grp;
 
   g.position.set(P.x,P.y,P.z);
+  if(STATE==='menu')g.position.x=P.x-1.85;   // showcase the runner beside the buttons, never over them
+  // r328 pose: a runner leans into the run; a slide must LOOK like a slide (it ran
+  // upright through the bar before). Lean is eased so lane changes never snap.
+  var leanT=(P.slide>0)?-1.20:((STATE==='play'&&P.grounded)?0.10:0.0);
+  CHAR.lean=(CHAR.lean===undefined?0:CHAR.lean)+(leanT-(CHAR.lean||0))*Math.min(1,dt*10);
+  g.rotation.x=CHAR.lean;
+  if(P.slide>0)g.position.y=P.y-0.55*Math.min(1,-CHAR.lean);
   g.visible=P.alive||STATE==='over';
   if(CHAR.cur!=='Punch'){
     var want=charStateName();
@@ -4359,13 +4411,12 @@ function charSwing(bone,ang){
   var qw=CHAR.qw||(CHAR.qw=new THREE.Quaternion());
   bone.getWorldQuaternion(qw);qw.invert();
   var ax=CHAR.axw||(CHAR.axw=new THREE.Vector3());
-  ax.set(1,0,0).applyQuaternion(qw).normalize();   // world side axis, in the bone's own space
+  ax.set(1,0,0).applyQuaternion(qw).normalize();
   var q=CHAR.q||(CHAR.q=new THREE.Quaternion());
   bone.quaternion.multiply(q.setFromAxisAngle(ax,ang));
 }
 function charArms(){
   if(!CHAR.bracoE||!CHAR.bracoD)return;
-  // falling (or dead by falling): arms thrown up, the universal read of a fall
   var falling=(!P.grounded&&P.vy<-4&&P.y<(P.lastY!==undefined?P.lastY-1.2:-99))||(!P.alive&&P.deathReason==='سقطت');
   if(falling){
     charSwing(CHAR.bracoE,2.5);charSwing(CHAR.bracoD,2.5);
@@ -4374,17 +4425,14 @@ function charArms(){
   }
   var run=(CHAR.cur==='Run')&&CHAR.actions&&CHAR.actions.Run;
   if(!run)return;
-  /* r328: the clip already swings the arms in opposition to the legs (hand E peaks forward at
-     half cycle, hand D at cycle start, measured from the GLB). The old code added 0.45 rad about
-     the bone's LOCAL x, which on this rig points diagonally up/back, so the arms flapped sideways
-     and twisted. Now the extra swing is about the world side axis (a true sagittal swing), in
-     phase with the clip, and smaller: it amplifies a natural motion instead of fighting it. */
+  /* r329: clip already swings arms in opposition to legs (measured from GLB). Extra swing about
+     the world side axis (true sagittal), in phase, small. Old local-x rotation flapped sideways. */
   var amp=0.20;
   var a=CHAR.actions.Run, T=a.getClip().duration||0.7;
   var ph=(a.time/T)*Math.PI*2, c=Math.cos(ph);
-  charSwing(CHAR.bracoE,-amp*c);            // E hand forward at half cycle
-  charSwing(CHAR.bracoD, amp*c);            // D hand forward at cycle start
-  charSwing(CHAR.anteE,0.30-0.10*c);        // elbows stay bent, opening as the hand comes forward
+  charSwing(CHAR.bracoE,-amp*c);
+  charSwing(CHAR.bracoD, amp*c);
+  charSwing(CHAR.anteE,0.30-0.10*c);
   charSwing(CHAR.anteD,0.30+0.10*c);
 }
 
